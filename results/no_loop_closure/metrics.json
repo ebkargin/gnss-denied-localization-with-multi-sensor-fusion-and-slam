@@ -97,7 +97,8 @@
   },
   "scan_matching": {
     "attempts": 489,
-    "used_fraction": 0.9856850715746421
+    "used_fraction": 0.9856850715746421,
+    "adaptations": 1
   },
   "map": {
     "reference": {
@@ -124,7 +125,7 @@
     "true": 0.006339717967501676,
     "est": 0.005683592418728117
   },
-  "runtime_s": 7.377540111541748,
+  "runtime_s": 7.298492670059204,
   "sim_time_s": 413.10000000005965,
   "route_completed": true
 }

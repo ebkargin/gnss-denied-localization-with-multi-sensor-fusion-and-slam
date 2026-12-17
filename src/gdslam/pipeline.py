@@ -32,13 +32,13 @@ class SlamSystem:
         self.loops: list[dict] = []
         self.last_scan = None
 
-    def on_proprio(self, dt: float, wheel, gyro):
+    def on_proprio(self, dt: float, wheel, gyro, gyro_std=None):
         for f in (self.ekf, self.ekf_odom):
             f.predict_velocity(dt)
             if wheel is not None:
                 f.update_wheels(wheel[0], wheel[1], dt, self.wheel_base)
             if gyro is not None:
-                f.update_gyro(gyro)
+                f.update_gyro(gyro, gyro_std)
             f.propagate_pose(dt)
         if wheel is not None:
             dl, dr = wheel
@@ -71,12 +71,13 @@ class SlamSystem:
         acc = self.cfg["icp_accept"]
         ok = res.ok(acc.get("min_inlier", 0.5), acc.get("max_rmse", 0.1), 0.0)
         nis = np.nan
+        evals = np.linalg.eigvalsh(res.cov[:2, :2])
         if ok:
             trusted = (res.rmse <= acc.get("trusted_max_rmse", 0.035)
-                       and res.inlier_ratio >= acc.get("trusted_min_inlier", 0.6))
+                       and res.inlier_ratio >= acc.get("trusted_min_inlier", 0.6)
+                       and np.sqrt(evals[-1]) <= acc.get("trusted_max_std", np.inf))
             nis, ok = self.ekf.update_relative(res.pose, res.cov, trusted)
             self.ekf_odom.update_relative(res.pose, res.cov, trusted)
-        evals = np.linalg.eigvalsh(res.cov[:2, :2])
         self.icp_log.append((t, float(ok), nis, np.sqrt(evals[-1]), np.sqrt(evals[0]),
                              res.inlier_ratio))
 

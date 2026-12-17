@@ -83,11 +83,12 @@ class PoseEKF:
         y = z - self.x[[IV, IW]]
         return self._update(y, H, R, c.get("wheel_gate"))
 
-    def update_gyro(self, w_meas: float):
+    def update_gyro(self, w_meas: float, std: float | None = None):
         H = np.zeros((1, N))
         H[0, IW] = 1.0
         H[0, IB] = 1.0
-        R = np.array([[self.cfg.get("gyro_noise_std", 3e-3) ** 2]])
+        std = self.cfg.get("gyro_noise_std", 3e-3) if std is None else std
+        R = np.array([[std ** 2]])
         y = np.array([w_meas - self.x[IW] - self.x[IB]])
         return self._update(y, H, R, self.cfg.get("gyro_gate"))
 

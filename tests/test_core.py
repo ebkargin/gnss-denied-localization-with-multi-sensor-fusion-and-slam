@@ -97,3 +97,14 @@ def test_short_run_end_to_end():
     assert m["keyframes"] > 20
     assert m["ate_online"]["filter_only"]["rmse"] < 1.0
     assert m["nees_filter"]["frac_in_band"] > 0.5
+
+
+def test_gazebo_world_is_in_sync_with_python_world():
+    import importlib.util
+    from pathlib import Path
+    pkg = Path(__file__).resolve().parents[1] / "simulation/ros2_ws/src/gdslam_ros"
+    spec = importlib.util.spec_from_file_location("export_world", pkg / "scripts/export_world.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    committed = (pkg / "worlds/industrial_hall.world").read_text(encoding="utf-8")
+    assert committed == mod.export()

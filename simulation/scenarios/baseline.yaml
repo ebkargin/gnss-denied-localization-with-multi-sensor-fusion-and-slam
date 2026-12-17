@@ -58,6 +58,7 @@ estimator:
     max_rmse: 0.1
     trusted_min_inlier: 0.6
     trusted_max_rmse: 0.035
+    trusted_max_std: 0.08
   keyframe:
     dist: 1.0
     angle_deg: 20.0

@@ -139,7 +139,8 @@ def evaluate(cfg, world, system, log, kf_gt, covs) -> dict:
     )
     icp = res["icp_log"]
     if len(icp):
-        m["scan_matching"] = dict(attempts=len(icp), used_fraction=float(icp[:, 1].mean()))
+        m["scan_matching"] = dict(attempts=len(icp), used_fraction=float(icp[:, 1].mean()),
+                                  adaptations=system.ekf_odom.adaptations)
 
     res_m = cfg["estimator"]["map"].get("res", 0.1)
     scans = [k.scan for k in system.kfs]

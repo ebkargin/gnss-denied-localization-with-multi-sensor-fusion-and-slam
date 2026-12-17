@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# raw run logs are large and reproducible; figures and metrics.json are kept
+results/**/log.npz

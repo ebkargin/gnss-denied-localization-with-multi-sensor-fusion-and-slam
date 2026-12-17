@@ -1,0 +1,111 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+    Property Tree Widget:
+      Expanded: ~
+    Splitter Ratio: 0.55
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: SLAM map
+      Enabled: true
+      Topic:
+        Value: /gdslam/map
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+      Color Scheme: map
+      Alpha: 0.85
+      Draw Behind: true
+    - Class: rviz_default_plugins/Path
+      Name: Ground truth (black)
+      Enabled: true
+      Topic:
+        Value: /gdslam/gt_path
+      Color: 25; 25; 25
+      Line Style: Lines
+      Line Width: 0.05
+    - Class: rviz_default_plugins/Path
+      Name: Filter only (orange)
+      Enabled: true
+      Topic:
+        Value: /gdslam/filter_path
+      Color: 244; 114; 48
+      Line Style: Billboards
+      Line Width: 0.08
+    - Class: rviz_default_plugins/Path
+      Name: SLAM keyframes (blue)
+      Enabled: true
+      Topic:
+        Value: /gdslam/path
+      Color: 37; 125; 224
+      Line Style: Billboards
+      Line Width: 0.1
+    - Class: rviz_default_plugins/PoseWithCovariance
+      Name: Filter pose + covariance
+      Enabled: true
+      Topic:
+        Value: /gdslam/filter_pose
+      Shape: Arrow
+      Color: 244; 114; 48
+      Covariance:
+        Value: true
+        Position:
+          Value: true
+          Color: 244; 114; 48
+          Alpha: 0.3
+          Scale: 3
+        Orientation:
+          Value: false
+    - Class: rviz_default_plugins/PoseWithCovariance
+      Name: SLAM pose
+      Enabled: true
+      Topic:
+        Value: /gdslam/pose
+      Shape: Arrow
+      Color: 37; 125; 224
+      Covariance:
+        Value: false
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Loop closures (green ok / red wrong)
+      Enabled: true
+      Topic:
+        Value: /gdslam/loop_closures
+    - Class: rviz_default_plugins/LaserScan
+      Name: LiDAR (after faults)
+      Enabled: true
+      Topic:
+        Value: /scan
+        Reliability Policy: Best Effort
+      Size (m): 0.08
+      Color Transformer: FlatColor
+      Color: 220; 60; 61
+    - Class: rviz_default_plugins/RobotModel
+      Name: Robot (estimated pose)
+      Enabled: true
+      Description Topic:
+        Value: /robot_description
+  Enabled: true
+  Global Options:
+    Background Color: 255; 255; 255
+    Fixed Frame: map
+    Frame Rate: 20
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/Measure
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 9
+      X: 52
+      Y: 20
+      Angle: 0
+    Saved: ~
+Window Geometry:
+  Height: 900
+  Width: 1500
