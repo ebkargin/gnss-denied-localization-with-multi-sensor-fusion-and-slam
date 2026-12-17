@@ -278,7 +278,7 @@ Hata bütçesi bu yüzden Python'dakinden farklı.
 6. **Koridor dejenerasyonu.** Gürültülü yüzey normalleri koridor ekseninde sahte bilgi
    üretiyor. ICP'nin belirsizliği ideal durumdakinden küçük çıkıyor.
 
-Gazebo'ya taşırken çıkanlar (Python simülatöründe bu sorunların hiçbiri yoktu):
+Gazebo'ya taşırken çıkanlar:
 
 7. **LiDAR robotun kendi gövdesini görüyor.** Robot hareket ederken arka sektördeki
    ışınların bir kısmı 0.17–0.41 m'de gövdeye çarpıyordu. Bu noktalar robotla birlikte
