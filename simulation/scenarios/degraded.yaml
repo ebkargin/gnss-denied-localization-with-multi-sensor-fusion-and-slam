@@ -1,0 +1,6 @@
+extends: baseline.yaml
+name: degraded
+description: Wheel slip zone, dusty zone with degraded LiDAR.
+faults:
+  - {type: wheel_slip, rect: [3.0, 8.0, 48.0, 11.5], max_slip: 0.25}
+  - {type: lidar_degraded, rect: [44.0, 16.0, 60.0, 34.0], noise_std: 0.12, dropout_prob: 0.5}

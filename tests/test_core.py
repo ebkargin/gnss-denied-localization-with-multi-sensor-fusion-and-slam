@@ -1,0 +1,99 @@
+import numpy as np
+import pytest
+
+from gdsim.world import build_world, min_clearance, raycast
+from gdslam import se2
+from gdslam.icp import icp
+from gdslam.posegraph import PoseGraph
+from gdslam.scan import LaserScan
+
+
+def test_between_jacobians_match_finite_differences():
+    rng = np.random.default_rng(0)
+    a, b = rng.normal(size=3), rng.normal(size=3)
+    ja, jb = se2.between_jacobians(a, b)
+    eps = 1e-6
+    for k in range(3):
+        d = np.zeros(3); d[k] = eps
+        na = (se2.between(a + d, b) - se2.between(a - d, b)) / (2 * eps)
+        nb = (se2.between(a, b + d) - se2.between(a, b - d)) / (2 * eps)
+        assert np.allclose(ja[:, k], na, atol=1e-6)
+        assert np.allclose(jb[:, k], nb, atol=1e-6)
+
+
+def test_compose_inverse_roundtrip():
+    a, b = np.array([1.0, -2.0, 0.7]), np.array([0.3, 0.5, -2.9])
+    assert np.allclose(se2.compose(a, se2.between(a, b)), b)
+    assert np.allclose(se2.compose(a, se2.inverse(a)), 0.0, atol=1e-12)
+
+
+def test_route_is_collision_free():
+    w = build_world("industrial_hall")
+    assert min_clearance(w.route, w.segments) > 1.0
+
+
+def test_raycast_hits_wall_at_known_distance():
+    segs = np.array([[5.0, -5.0, 5.0, 5.0]])
+    r = raycast(segs, [0.0, 0.0], np.array([0.0, np.pi]), 10.0)
+    assert r[0] == pytest.approx(5.0)
+    assert np.isinf(r[1])
+
+
+def _scan_at(world, pose, n=360, max_range=15.0):
+    ang = np.linspace(-np.pi, np.pi, n, endpoint=False)
+    r = raycast(world.segments, pose[:2], ang + pose[2], max_range)
+    return LaserScan(r, ang, max_range)
+
+
+def test_icp_recovers_relative_pose():
+    w = build_world("industrial_hall")
+    a = np.array([20.0, 20.0, 0.1])
+    b = se2.compose(a, np.array([0.6, -0.2, 0.08]))
+    res = icp(_scan_at(w, b), _scan_at(w, a), np.zeros(3))
+    assert res.ok()
+    assert np.allclose(res.pose, se2.between(a, b), atol=1e-3)
+
+
+def test_icp_is_degenerate_in_featureless_corridor():
+    w = build_world("industrial_hall")
+    a = np.array([80.0, 20.0, 0.0])
+    b = se2.compose(a, np.array([0.5, 0.0, 0.0]))
+    res = icp(_scan_at(w, b), _scan_at(w, a), np.zeros(3))
+    evals, evecs = np.linalg.eigh(res.cov[:2, :2])
+    assert abs(evecs[0, -1]) > 0.99
+    assert evals[-1] > 100 * evals[0]
+
+
+def test_pose_graph_square_loop_with_outlier():
+    truth = [np.array([0, 0, 0.0]), np.array([1, 0, np.pi / 2]),
+             np.array([1, 1, np.pi]), np.array([0, 1, -np.pi / 2])]
+    for kernel in ("none", "dcs"):
+        g = PoseGraph(kernel, 1.0)
+        noisy = [truth[0]] + [t + np.array([0.1, -0.1, 0.05]) for t in truth[1:]]
+        for p in noisy:
+            g.add_node(p)
+        info = np.eye(3) * 100
+        for i in range(3):
+            g.add_edge(i, i + 1, se2.between(truth[i], truth[i + 1]), info)
+        g.add_edge(3, 0, se2.between(truth[3], truth[0]), info, "loop")
+        g.add_edge(2, 0, np.array([3.0, 3.0, 1.0]), info, "loop")
+        g.optimize(50)
+        err = max(np.linalg.norm(p[:2] - t[:2]) for p, t in zip(g.poses, truth))
+        if kernel == "dcs":
+            assert err < 0.01
+            assert g.last_weights[-1] < 0.05
+        else:
+            assert err > 0.1
+
+
+def test_short_run_end_to_end():
+    import matplotlib
+    matplotlib.use("Agg")
+    import run
+    from config import load_config
+    cfg = load_config("simulation/scenarios/baseline.yaml", {"sim": {"t_max": 40.0}})
+    res, _ = run.simulate(cfg, verbose=False)
+    m = res["metrics"]
+    assert m["keyframes"] > 20
+    assert m["ate_online"]["filter_only"]["rmse"] < 1.0
+    assert m["nees_filter"]["frac_in_band"] > 0.5

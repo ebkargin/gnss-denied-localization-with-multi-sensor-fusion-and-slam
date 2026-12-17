@@ -1,0 +1,130 @@
+{
+  "scenario": "aliasing_robust",
+  "description": "Appearance loop closure with a Cauchy robust kernel.",
+  "seed": 1,
+  "ate_online": {
+    "dead_reckoning": {
+      "rmse": 62.66607335145928,
+      "mean": 48.94975292322539,
+      "max": 154.4791540689273,
+      "final": 86.60776787287043,
+      "yaw_rmse_deg": 117.97280566592913
+    },
+    "filter_only": {
+      "rmse": 3.4532576836198814,
+      "mean": 2.478761196177537,
+      "max": 9.04407943006295,
+      "final": 6.9626756322680485,
+      "yaw_rmse_deg": 5.945583489868894
+    },
+    "slam": {
+      "rmse": 1.6628819768937075,
+      "mean": 1.4000273972227688,
+      "max": 3.4139742342330335,
+      "final": 1.800968509787702,
+      "yaw_rmse_deg": 4.4140993741375425
+    }
+  },
+  "ate_keyframes": {
+    "filter_only": {
+      "rmse": 3.556155387214363,
+      "mean": 2.54984072385209,
+      "max": 9.043597283726188,
+      "final": 6.904869748983626,
+      "yaw_rmse_deg": 5.924828535497496
+    },
+    "slam_smoothed": {
+      "rmse": 1.2097709088142141,
+      "mean": 1.0411522347626128,
+      "max": 2.140749474748875,
+      "final": 1.7961488568691124,
+      "yaw_rmse_deg": 2.145566631126547
+    }
+  },
+  "rpe_10m": {
+    "dead_reckoning": {
+      "trans_rmse": 0.5080325984148034,
+      "rot_rmse_deg": 5.930398502530066,
+      "drift_pct": 4.73926546404576
+    },
+    "filter_only": {
+      "trans_rmse": 0.044556685127516274,
+      "rot_rmse_deg": 0.2405532530592854,
+      "drift_pct": 0.3099963411323937
+    },
+    "slam": {
+      "trans_rmse": 0.45148932227330424,
+      "rot_rmse_deg": 0.8250093210799063,
+      "drift_pct": 1.4945739319357059
+    },
+    "slam_smoothed": {
+      "trans_rmse": 0.02223239083120665,
+      "rot_rmse_deg": 0.19228115344334246,
+      "drift_pct": 0.18662322307802195
+    }
+  },
+  "nees_filter": {
+    "mean_nees": 4.7999971341938465,
+    "expected": 3.0,
+    "band": [
+      0.21579528262389797,
+      9.348403604496148
+    ],
+    "frac_in_band": 0.9868070685064149,
+    "frac_above": 0.0
+  },
+  "nees_smoothed": {
+    "mean_nees": 51.319314963422904,
+    "expected": 3.0,
+    "band": [
+      0.21579528262389797,
+      9.348403604496148
+    ],
+    "frac_in_band": 0.16122448979591836,
+    "frac_above": 0.8387755102040816
+  },
+  "loop_closure": {
+    "candidates_checked": 530,
+    "accepted": 28,
+    "accepted_correct": 10,
+    "accepted_wrong": 18,
+    "rejected": {
+      "poor_fit": 502,
+      "gated": 0
+    },
+    "mean_final_weight_correct": 0.9790892042130374,
+    "mean_final_weight_wrong": 1.136800118568213e-05
+  },
+  "scan_matching": {
+    "attempts": 489,
+    "used_fraction": 0.9897750511247444
+  },
+  "map": {
+    "reference": {
+      "precision": 1.0,
+      "mean_err": 0.0499349713320191,
+      "occupied_cells": 13335,
+      "recall": 1.0
+    },
+    "filter_only": {
+      "precision": 0.28777353247655435,
+      "mean_err": 1.1376440206771972,
+      "occupied_cells": 11516,
+      "recall": 0.3385076865391826
+    },
+    "slam": {
+      "precision": 0.35257239526321027,
+      "mean_err": 0.5889270292053503,
+      "occupied_cells": 10049,
+      "recall": 0.352755905511811
+    }
+  },
+  "keyframes": 490,
+  "bias_final": {
+    "true": 0.006339717967501676,
+    "est": 0.005553143096111368
+  },
+  "runtime_s": 12.285741090774536,
+  "sim_time_s": 413.10000000005965,
+  "route_completed": true
+}

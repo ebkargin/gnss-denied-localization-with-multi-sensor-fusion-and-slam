@@ -1,0 +1,5 @@
+extends: baseline.yaml
+name: no_loop_closure
+description: Loop closure disabled (filtering only).
+estimator:
+  loop_closure: {enabled: false}

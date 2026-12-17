@@ -1,0 +1,10 @@
+[project]
+name = "gnss-denied-slam"
+version = "0.1.0"
+description = "Konu 14 - GNSS-Denied Localization with Multi-Sensor Fusion and SLAM"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "matplotlib", "pyyaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "simulation"]

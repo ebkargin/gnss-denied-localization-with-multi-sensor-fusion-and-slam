@@ -1,0 +1,130 @@
+{
+  "scenario": "sensor_loss",
+  "description": "LiDAR blackout (60 s), gyro bias step and gyro dropout.",
+  "seed": 1,
+  "ate_online": {
+    "dead_reckoning": {
+      "rmse": 63.15330377362705,
+      "mean": 49.471514274447316,
+      "max": 153.89016296623404,
+      "final": 88.53166120432392,
+      "yaw_rmse_deg": 116.72115314757437
+    },
+    "filter_only": {
+      "rmse": 7.714482121080434,
+      "mean": 4.7969088593921745,
+      "max": 19.860289812895946,
+      "final": 18.954917138337805,
+      "yaw_rmse_deg": 13.144899731282338
+    },
+    "slam": {
+      "rmse": 6.1003040895684535,
+      "mean": 3.7053005288824936,
+      "max": 16.31054885933179,
+      "final": 12.581211981517457,
+      "yaw_rmse_deg": 10.373307701529356
+    }
+  },
+  "ate_keyframes": {
+    "filter_only": {
+      "rmse": 7.902843511871379,
+      "mean": 4.910354558070288,
+      "max": 19.860289812895946,
+      "final": 18.82780109109689,
+      "yaw_rmse_deg": 13.00808446928616
+    },
+    "slam_smoothed": {
+      "rmse": 4.159106039224748,
+      "mean": 2.225229883976035,
+      "max": 12.548932664117185,
+      "final": 12.548932664117185,
+      "yaw_rmse_deg": 6.981716461929532
+    }
+  },
+  "rpe_10m": {
+    "dead_reckoning": {
+      "trans_rmse": 0.5260642211957437,
+      "rot_rmse_deg": 6.154924054332879,
+      "drift_pct": 4.9781421417338265
+    },
+    "filter_only": {
+      "trans_rmse": 0.6574539216742767,
+      "rot_rmse_deg": 1.802339463193281,
+      "drift_pct": 1.9471144022095068
+    },
+    "slam": {
+      "trans_rmse": 0.9227172525637585,
+      "rot_rmse_deg": 1.9776871401686806,
+      "drift_pct": 3.6806827491704985
+    },
+    "slam_smoothed": {
+      "trans_rmse": 0.0834697193431239,
+      "rot_rmse_deg": 0.8339542805672586,
+      "drift_pct": 0.4361778685429492
+    }
+  },
+  "nees_filter": {
+    "mean_nees": 14.161838025570615,
+    "expected": 3.0,
+    "band": [
+      0.21579528262389797,
+      9.348403604496148
+    ],
+    "frac_in_band": 0.6188574195110143,
+    "frac_above": 0.35923505204550954
+  },
+  "nees_smoothed": {
+    "mean_nees": 226.95699555424062,
+    "expected": 3.0,
+    "band": [
+      0.21579528262389797,
+      9.348403604496148
+    ],
+    "frac_in_band": 0.5469387755102041,
+    "frac_above": 0.4061224489795918
+  },
+  "loop_closure": {
+    "candidates_checked": 408,
+    "accepted": 10,
+    "accepted_correct": 8,
+    "accepted_wrong": 2,
+    "rejected": {
+      "poor_fit": 398,
+      "gated": 0
+    },
+    "mean_final_weight_correct": 0.8663568453448451,
+    "mean_final_weight_wrong": 0.00172402590221386
+  },
+  "scan_matching": {
+    "attempts": 416,
+    "used_fraction": 0.9879807692307693
+  },
+  "map": {
+    "reference": {
+      "precision": 1.0,
+      "mean_err": 0.04930802582686889,
+      "occupied_cells": 13477,
+      "recall": 1.0
+    },
+    "filter_only": {
+      "precision": 0.27530469357766446,
+      "mean_err": 2.1165722692278637,
+      "occupied_cells": 11569,
+      "recall": 0.34213845811382354
+    },
+    "slam": {
+      "precision": 0.6323680603152845,
+      "mean_err": 0.7604914936245956,
+      "occupied_cells": 11672,
+      "recall": 0.7319136306299622
+    }
+  },
+  "keyframes": 490,
+  "bias_final": {
+    "true": 0.028111852557002204,
+    "est": 0.02742625579071701
+  },
+  "runtime_s": 10.104093551635742,
+  "sim_time_s": 413.10000000005965,
+  "route_completed": true
+}

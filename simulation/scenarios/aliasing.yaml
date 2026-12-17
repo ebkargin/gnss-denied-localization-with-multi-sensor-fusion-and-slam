@@ -1,0 +1,13 @@
+extends: baseline.yaml
+name: aliasing
+description: Appearance loop closure, no gate, no robust kernel.
+sensors:
+  lidar: {max_range: 8.0}
+estimator:
+  loop_closure:
+    mode: appearance
+    gate: false
+    min_inlier: 0.7
+    max_rmse: 0.08
+    max_signature_dist: 0.3
+  backend: {kernel: none}

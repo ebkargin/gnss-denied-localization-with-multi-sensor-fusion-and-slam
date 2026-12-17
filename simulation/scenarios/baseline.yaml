@@ -1,0 +1,86 @@
+name: baseline
+description: Nominal sensors; drift is only corrected by loop closures.
+seed: 1
+world: industrial_hall
+
+sim:
+  dt: 0.05
+  lidar_every: 2
+  t_max: 900.0
+
+robot:
+  wheel_base: 0.5
+  v_max: 1.2
+  w_max: 1.0
+  lookahead: 1.0
+
+sensors:
+  wheel:
+    scale_error: [0.998, 1.003]
+    noise_var_per_m: 1.0e-5
+    ticks_per_m: 2000
+  gyro:
+    noise_std: 0.003
+    bias_init: 0.004
+    bias_rw_std: 0.0003
+  lidar:
+    n_beams: 360
+    max_range: 15.0
+    noise_std: 0.02
+    dropout_prob: 0.01
+
+faults: []
+
+estimator:
+  ekf:
+    accel_std: 1.0
+    alpha_std: 2.0
+    bias_rw_std: 0.0005
+    init_pos_std: 0.01
+    init_th_std: 0.005
+    init_bias_std: 0.02
+    wheel_noise_var_per_m: 1.0e-5
+    wheel_tick: 0.0005
+    wheel_v_extra_std: 0.01
+    wheel_w_extra_std: 0.05
+    gyro_noise_std: 0.003
+    wheel_gate: null
+    gyro_gate: null
+    icp_gate: null
+    adaptive_nis: 11.34
+    adaptive_max_scale: 100.0
+    adaptive_bias_std: 0.01
+  icp:
+    sigma: 0.02
+    cov_inflation: 10.0
+  icp_accept:
+    min_inlier: 0.5
+    max_rmse: 0.1
+    trusted_min_inlier: 0.6
+    trusted_max_rmse: 0.035
+  keyframe:
+    dist: 1.0
+    angle_deg: 20.0
+  loop_closure:
+    enabled: true
+    mode: geometric
+    search_radius: 4.0
+    max_search_radius: 15.0
+    min_gap: 25
+    max_candidates: 3
+    min_inlier: 0.55
+    max_rmse: 0.04
+    min_eig: 0.05
+    gate: true
+    drift_trans: 0.03
+    drift_rot: 0.002
+    cooldown: 3
+    corr_dist: [2.0, 0.3]
+    max_signature_dist: 0.25
+  backend:
+    kernel: cauchy
+    kernel_param: 5.0
+    max_iter: 20
+  map:
+    res: 0.1
+    rebuild_period: 10.0

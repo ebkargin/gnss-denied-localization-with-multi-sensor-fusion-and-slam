@@ -1,0 +1,7 @@
+extends: baseline.yaml
+name: sensor_loss
+description: LiDAR blackout (60 s), gyro bias step and gyro dropout.
+faults:
+  - {type: lidar_blackout, t_start: 230.0, t_end: 290.0}
+  - {type: gyro_bias_step, t: 150.0, delta: 0.02}
+  - {type: gyro_dropout, t_start: 330.0, t_end: 360.0}

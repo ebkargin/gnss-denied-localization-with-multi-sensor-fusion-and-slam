@@ -1,0 +1,5 @@
+extends: aliasing.yaml
+name: aliasing_robust
+description: Appearance loop closure with a Cauchy robust kernel.
+estimator:
+  backend: {kernel: cauchy, kernel_param: 5.0}
