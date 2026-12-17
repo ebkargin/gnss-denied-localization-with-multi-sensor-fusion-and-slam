@@ -2,7 +2,9 @@
 
 **Robot Tasarımı ve Uygulamaları 2026–2027 · Konu 14 · Localization, SLAM & Sensor Fusion**
 
-> Teorik rapor daha sonra eklenecek.
+> **Teorik rapor:** [docs/teorik_rapor.md](docs/teorik_rapor.md). Bayes filtresi, EKF/UKF/PF,
+> factor graph, VO/LiDAR odometrisi, loop closure, gözlemlenebilirlik, filtering ve
+> smoothing, tutarlılık metrikleri ve füzyonun neden başarısız olduğu.
 
 ### Grup üyeleri
 
@@ -323,6 +325,7 @@ Gazebo'ya taşırken çıkanlar:
 |---|---|---|---|
 | 2026-12-17 | Kayıt formu ve Konu 14 isterleri incelendi.<br>Python 2D simülatörü yazıldı: 110×40 m endüstriyel yapı, 18 özdeş raf, 40 m koridor, teker / gyro / 2D LiDAR modelleri, arıza enjeksiyonu.<br>Kestirim çekirdeği: EKF + ICP ön uç, pose graph arka uç, loop closure, occupancy grid, metrikler.<br>6 senaryo koşuldu; çıktılar `results/<senaryo>/`. | Çalışan: simülatör, kestirici, 6 senaryo, birim testleri.<br>İlk sonuç (baseline): filtre ATE 3.16 m, SLAM 0.06 m.<br>Karar: hibrit yaklaşım (Python + ROS 2 / Gazebo); ground truth yalnızca değerlendirmede kullanılır; yanlış eşleşmelere karşı Cauchy robust kernel (aliasing 41.4 m → 1.2 m). | Aynı çekirdeği ROS 2 / Gazebo'da çalıştırmak. |
 | 2026-12-18 | ROS 2 Humble + Gazebo Classic 11 paketi `gdslam_ros`: estimator, fault_injector, route_follower düğümleri; dünya Python'dan üretiliyor (`export_world.py`).<br>`compare:=true` ile robot_localization ve slam_toolbox aynı koşuda.<br>baseline, sensor_loss, degraded Gazebo'da koşuldu. | Çalışan: Gazebo simülasyonu, RViz görselleştirmesi, karşılaştırma.<br>Sorunlar: LiDAR'ın robotun kendi gövdesini görmesi ve zaman damgası sırası; ikisi de çözüldü.<br>İlk Gazebo filtre ATE: 4.21 / 10.97 / 7.60 m; online SLAM 2.19 m, slam_toolbox 0.66 m. | Teorik raporu yazmak. |
+| 2026-12-18 | Teorik rapor `docs/teorik_rapor.md`: Bayes filtresi, EKF / UKF / PF, teker / görsel / LiDAR odometrisi, gözlemlenebilirlik, factor graph, filtering ve smoothing, loop closure, NEES / NIS, füzyonun başarısızlık nedenleri. | Rapor tamamlandı.<br>Açık soru: tek koşudaki NEES testi tutarlılığı kanıtlamaya yetiyor mu? | Monte Carlo tutarlılık testi. |
 
 ## Klasör düzeni
 
@@ -332,5 +335,6 @@ src/gdslam/       kestirim: EKF, ICP, pose graph, loop closure, harita, metrikle
 simulation/       çalıştırıcı, görselleştirme, senaryolar (YAML)
 results/          senaryo çıktıları (grafikler, metrics.json)
 tests/            birim ve uçtan uca testler
-docs/ cv/ assets/ references/
+docs/             teorik rapor (teorik_rapor.md)
+cv/ assets/ references/
 ```
