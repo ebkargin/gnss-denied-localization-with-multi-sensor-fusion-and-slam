@@ -26,7 +26,8 @@ class IcpResult:
 def icp(src: LaserScan, dst: LaserScan, init, *, max_iter: int = 30,
         corr_dist=(1.0, 0.3), huber: float = 0.05, inlier_dist: float = 0.1,
         sigma: float = 0.02, cov_inflation: float = 10.0,
-        min_std=(0.01, 0.01, 0.002), max_var: float = 100.0) -> IcpResult:
+        min_std=(0.01, 0.01, 0.002), max_var: float = 100.0,
+        degenerate_ratio: float = 0.0) -> IcpResult:
     T = np.asarray(init, dtype=float).copy()
     fail = IcpResult(T, np.diag([max_var] * 3), 0.0, np.inf, 0.0, 0, False)
     if len(src) < 10 or len(dst) < 10:
@@ -87,5 +88,9 @@ def icp(src: LaserScan, dst: LaserScan, init, *, max_iter: int = 30,
     evals, evecs = np.linalg.eigh(H)
     var = np.minimum(sig2 / np.maximum(evals, 1e-12), max_var)
     cov = evecs @ np.diag(var) @ evecs.T + np.diag(np.square(min_std))
-    min_eig = float(np.linalg.eigvalsh(H[:2, :2])[0]) / max(inl.sum(), 1)
+    et, vt = np.linalg.eigh(H[:2, :2])
+    if degenerate_ratio > 0 and et[0] < degenerate_ratio * et[1]:
+        u = np.array([vt[0, 0], vt[1, 0], 0.0])
+        cov = cov + max_var * np.outer(u, u)
+    min_eig = float(et[0]) / max(inl.sum(), 1)
     return IcpResult(T, cov, inlier_ratio, rmse, min_eig, it, converged)

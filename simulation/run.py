@@ -157,6 +157,11 @@ def evaluate(cfg, world, system, log, kf_gt, covs) -> dict:
     res["map_extent"] = grid.extent
     m["keyframes"] = len(system.kfs)
     m["bias_final"] = dict(true=float(res["gyro_bias_true"][-1]), est=float(res["gyro_bias_est"][-1]))
+    from gdslam.ekf import SCALE
+    m["wheel_scale"] = dict(true=[float(v) for v in cfg["sensors"]["wheel"].get("scale_error", [1.0, 1.0])],
+                            est=[float(v) for v in system.ekf_odom.x[SCALE]],
+                            std=[float(v) for v in np.sqrt(np.diag(system.ekf_odom.P)[SCALE])],
+                            estimated=system.ekf_odom.estimate_scale)
     res["metrics"] = m
     return res
 

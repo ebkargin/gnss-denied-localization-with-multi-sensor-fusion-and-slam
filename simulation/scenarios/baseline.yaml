@@ -36,29 +36,34 @@ estimator:
     accel_std: 1.0
     alpha_std: 2.0
     bias_rw_std: 0.0005
-    init_pos_std: 0.01
-    init_th_std: 0.005
+    init_pos_std: 0.001
+    init_th_std: 0.0001
     init_bias_std: 0.02
     wheel_noise_var_per_m: 1.0e-5
     wheel_tick: 0.0005
-    wheel_v_extra_std: 0.01
-    wheel_w_extra_std: 0.05
+    wheel_v_extra_std: 0.003
+    wheel_w_extra_std: 0.01
     gyro_noise_std: 0.003
     wheel_gate: null
     gyro_gate: null
     icp_gate: null
+    estimate_wheel_scale: true
+    init_scale_std: 0.005
+    scale_rw_std: 1.0e-5
     adaptive_nis: 11.34
     adaptive_max_scale: 100.0
     adaptive_bias_std: 0.01
   icp:
     sigma: 0.02
-    cov_inflation: 10.0
+    cov_inflation: 1.0
+    min_std: [0.001, 0.001, 0.0002]
+    degenerate_ratio: 0.05
   icp_accept:
     min_inlier: 0.5
     max_rmse: 0.1
     trusted_min_inlier: 0.6
     trusted_max_rmse: 0.035
-    trusted_max_std: 0.08
+    trusted_max_std: 0.025
   keyframe:
     dist: 1.0
     angle_deg: 20.0

@@ -108,3 +108,27 @@ def test_gazebo_world_is_in_sync_with_python_world():
     spec.loader.exec_module(mod)
     committed = (pkg / "worlds/industrial_hall.world").read_text(encoding="utf-8")
     assert committed == mod.export()
+
+
+def test_wheel_model_jacobian():
+    from gdslam.ekf import N, PoseEKF
+    rng = np.random.default_rng(3)
+    x = rng.normal(size=N)
+    x[6:8] = 1.0 + 0.01 * rng.normal(size=2)
+    h0, H = PoseEKF.wheel_model(x, 0.5)
+    Hn = np.zeros_like(H)
+    for k in range(N):
+        d = np.zeros(N); d[k] = 1e-6
+        Hn[:, k] = (PoseEKF.wheel_model(x + d, 0.5)[0] - PoseEKF.wheel_model(x - d, 0.5)[0]) / 2e-6
+    assert np.allclose(H, Hn, atol=1e-6)
+
+
+def test_wheel_scale_is_estimated():
+    import sys
+    sys.path.insert(0, "simulation")
+    from config import load_config
+    from run import simulate
+    cfg = load_config("simulation/scenarios/baseline.yaml", {"sim": {"t_max": 120}})
+    res, _ = simulate(cfg, verbose=False)
+    est = res["metrics"]["wheel_scale"]["est"]
+    assert abs(est[0] - 0.998) < 0.002 and abs(est[1] - 1.003) < 0.002, est

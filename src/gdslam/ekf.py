@@ -5,9 +5,10 @@ import numpy as np
 from . import se2
 
 POSE = slice(0, 3)
-CLONE = slice(6, 9)
-IV, IW, IB = 3, 4, 5
-N = 9
+SCALE = slice(6, 8)
+CLONE = slice(8, 11)
+IV, IW, IB, ISL, ISR = 3, 4, 5, 6, 7
+N = 11
 
 
 class PoseEKF:
@@ -23,6 +24,10 @@ class PoseEKF:
         self.P[IV, IV] = 0.01 ** 2
         self.P[IW, IW] = 0.01 ** 2
         self.P[IB, IB] = cfg.get("init_bias_std", 0.02) ** 2
+        self.x[SCALE] = 1.0
+        self.estimate_scale = bool(cfg.get("estimate_wheel_scale", False))
+        if self.estimate_scale:
+            self.P[ISL, ISL] = self.P[ISR, ISR] = cfg.get("init_scale_std", 0.005) ** 2
         self.has_clone = False
         self.adaptations = 0
 
@@ -31,6 +36,8 @@ class PoseEKF:
         Q[IV, IV] = (self.cfg.get("accel_std", 1.0) * dt) ** 2
         Q[IW, IW] = (self.cfg.get("alpha_std", 2.0) * dt) ** 2
         Q[IB, IB] = self.cfg.get("bias_rw_std", 5e-4) ** 2 * dt
+        if self.estimate_scale:
+            Q[ISL, ISL] = Q[ISR, ISR] = self.cfg.get("scale_rw_std", 1e-5) ** 2 * dt
         self.P = self.P + Q
 
     def propagate_pose(self, dt: float):
@@ -59,7 +66,7 @@ class PoseEKF:
         K = self.P @ H.T @ S_inv
         self.x = self.x + K @ y
         self.x[2] = se2.wrap(self.x[2])
-        self.x[8] = se2.wrap(self.x[8])
+        self.x[CLONE.stop - 1] = se2.wrap(self.x[CLONE.stop - 1])
         ikh = np.eye(N) - K @ H
         self.P = ikh @ self.P @ ikh.T + K @ R @ K.T
         self.P = 0.5 * (self.P + self.P.T)
@@ -77,11 +84,21 @@ class PoseEKF:
         ])
         R[0, 0] += c.get("wheel_v_extra_std", 0.0) ** 2
         R[1, 1] += c.get("wheel_w_extra_std", 0.0) ** 2
-        H = np.zeros((2, N))
-        H[0, IV] = 1.0
-        H[1, IW] = 1.0
-        y = z - self.x[[IV, IW]]
+        h, H = self.wheel_model(self.x, wheel_base)
+        y = z - h
         return self._update(y, H, R, c.get("wheel_gate"))
+
+    @staticmethod
+    def wheel_model(x, b):
+        v, w, sl, sr = x[IV], x[IW], x[ISL], x[ISR]
+        ul, ur = v - 0.5 * w * b, v + 0.5 * w * b
+        h = np.array([0.5 * (sl * ul + sr * ur), (sr * ur - sl * ul) / b])
+        H = np.zeros((2, N))
+        H[0, IV], H[0, IW] = 0.5 * (sl + sr), 0.25 * b * (sr - sl)
+        H[1, IV], H[1, IW] = (sr - sl) / b, 0.5 * (sl + sr)
+        H[0, ISL], H[0, ISR] = 0.5 * ul, 0.5 * ur
+        H[1, ISL], H[1, ISR] = -ul / b, ur / b
+        return h, H
 
     def update_gyro(self, w_meas: float, std: float | None = None):
         H = np.zeros((1, N))
@@ -95,7 +112,7 @@ class PoseEKF:
     def make_clone(self):
         J = np.eye(N)
         J[CLONE, :] = 0.0
-        J[6, 0] = J[7, 1] = J[8, 2] = 1.0
+        J[CLONE.start, 0] = J[CLONE.start + 1, 1] = J[CLONE.start + 2, 2] = 1.0
         self.x = J @ self.x
         self.P = J @ self.P @ J.T
         self.has_clone = True
@@ -136,7 +153,7 @@ class PoseEKF:
         J = np.eye(N)
         r = se2.rot(C[2])
         J[0:2, 0:2] = r
-        J[6:8, 6:8] = r
+        J[CLONE.start:CLONE.start + 2, CLONE.start:CLONE.start + 2] = r
         self.P = J @ self.P @ J.T
 
     @property

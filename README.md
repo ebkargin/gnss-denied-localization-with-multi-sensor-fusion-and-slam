@@ -40,7 +40,7 @@ belirsizlik tutarlılığı (NEES) açısından inceliyoruz.
  ─────────────────                         ─────────────────────────────────────────
  endüstriyel dünya ─┐                      ┌─ dead reckoning (sadece teker)
  diff-drive robot ──┼─ teker enkoderi ───▶─┤
- arıza enjeksiyonu ─┤  gyro            ───▶─┼─ EKF [x y θ v ω b_g | klon]  ── "sadece filtre"
+ arıza enjeksiyonu ─┤  gyro            ───▶─┼─ EKF [x y θ v ω b_g s_l s_r | klon]  ── "sadece filtre"
                     └─ 2D LiDAR ─▶ ICP ───▶─┘        │ keyframe başına göreli poz
                                                      ▼
                                    pose graph ◀── loop closure (geometric | appearance)
@@ -183,25 +183,76 @@ Her senaryo için şu dosyalar üretilir:
   SLAM ile.
 - `metrics.json`: tüm metrikler.
 
-## İlk sonuçlar (seed 1, tek koşu)
+## Sonuçlar (seed 1, tek koşu)
 
 | Senaryo | Dead reckoning ATE [m] | Sadece filtre ATE [m] | SLAM smoothed ATE [m] | Filtre NEES ort. (bantta %) | Loop closure kabul / yanlış | SLAM harita precision |
 |---|---|---|---|---|---|---|
-| `baseline` | 62.7 | 3.16 | 0.06 | 4.8 (98%) | 26 / 1 | 1.00 |
-| `no_loop_closure` | 62.7 | 3.16 | 3.60 | 4.8 (98%) | 0 / 0 | 0.29 |
-| `sensor_loss` | 63.2 | 7.71 | 4.16 | 14.2 (62%) | 10 / 2 | 0.63 |
-| `degraded` | 59.1 | 5.50 | 0.79 | 15.2 (40%) | 18 / 1 | 0.63 |
-| `aliasing` | 62.7 | 3.46 | 42.60 | 4.8 (95%) | 28 / 18 | 0.12 |
-| `aliasing_robust` | 62.7 | 3.46 | 1.20 | 4.8 (95%) | 28 / 18 | 0.35 |
+| `baseline` | 62.7 | 0.09 | 0.08 | 0.37 (48%) | 26 / 1 | 1.00 |
+| `no_loop_closure` | 62.7 | 0.09 | 0.10 | 0.37 (48%) | 0 / 0 | 1.00 |
+| `sensor_loss` | 63.2 | 1.11 | 0.11 | 0.83 (65%) | 22 / 1 | 1.00 |
+| `degraded` | 59.1 | 1.16 | 4.48 | 16.4 (36%) | 17 / 4 | 0.49 |
+| `aliasing` | 62.7 | 0.30 | 56.05 | 0.74 (99%) | 28 / 18 | 0.06 |
+| `aliasing_robust` | 62.7 | 0.30 | 0.08 | 0.74 (99%) | 28 / 18 | 1.00 |
 
-NEES için beklenen değer 3, %95 χ² bandı ise 0.22–9.35. Bunlar tek bir seed'in sonuçları;
-Monte Carlo istatistikleri sonraki adımda eklenecek.
+NEES için beklenen değer 3, %95 χ² bandı ise 0.22–9.35. Bunlar tek bir seed'in sonuçları.
+
+- **Kalibrasyon belirleyici.** Filtre teker ölçek faktörlerini de kestiriyor (0.998 / 1.003,
+  kestirim ±0.0003). Bu sayede LiDAR'lı filtre 492 m'de yalnızca 0.09 m drift ediyor.
+  Ölçekler kestirilmeyen ilk sürümde bu değer 3.16 m'ydi.
+- **Loop closure'ın etkisi en çok kesintiden sonra görülüyor.** `sensor_loss`'ta smoothed ATE
+  loop closure ile 0.11 m, loop closure'sız 1.63 m. Kesintisiz baseline'da simülasyon ideal
+  olduğu için fark küçük (0.09 → 0.08 m).
+- **Filtre artık temkinli.** NEES bandın altında: belirsizliğini olduğundan büyük gösteriyor.
+
+### Monte Carlo tutarlılık testi (20 koşu)
+
+```powershell
+.venv\Scripts\python simulation\monte_carlo.py simulation\scenarios\baseline.yaml --runs 20
+.venv\Scripts\python simulation\monte_carlo.py simulation\scenarios\baseline.yaml --runs 20 --randomize-systematic
+```
+
+Koşular paralel çalışır; 16 çekirdekte 20 koşu yaklaşık 1–2 dakika sürer. Çıktılar
+`results/monte_carlo/<senaryo>/` altında: `summary.json`, `anees.png`, `anees.npz`.
+"Aynı robot" deneyinde her koşu aynı kalibrasyon hatalarını taşır. "Farklı robotlar"
+deneyinde (`--randomize-systematic`) her koşu kendi teker ölçeğini ve gyro bias'ını çeker.
+
+**İlk sürüm** (teker ölçek hatası beyaz gürültüyle örtülüyor):
+
+| Deney | Tek koşu NEES bantta | ANEES bantta (bant 2.02–4.16) | Filtre ATE | SLAM smoothed ATE |
+|---|---|---|---|---|
+| `baseline`, aynı robot | %94 | %25 (%56 üstünde) | 3.15 ± 0.15 m | 0.11 ± 0.05 m |
+| `baseline`, farklı robotlar | %78 | %45 (%48 altında) | 1.66 ± 1.01 m | 0.15 ± 0.08 m |
+| `sensor_loss`, aynı robot | %61 | %28 (%53 üstünde) | 8.13 ± 1.08 m | 5.77 ± 2.47 m |
+| `degraded`, aynı robot | %39 | %19 (%69 üstünde) | 6.69 ± 1.60 m | 3.76 ± 1.65 m |
+
+- Tek koşu testi, filtrenin aynı robot için zamanla ~3 kat aşırı güvenli hale geldiğini
+  gizliyordu.
+- Sebep: Sabit teker ölçek hatası beyaz gürültüyle örtülmüştü. Bu yaklaşım tek robot için ve
+  robot popülasyonu için aynı anda tutarlı olamıyor.
+
+**Son sürüm** (teker ölçek faktörleri durumda, ICP'de dejenere yön çıkarılıyor):
+
+| Deney | Tek koşu NEES bantta | ANEES bantta (bant 2.02–4.16) | Filtre ATE | SLAM smoothed ATE |
+|---|---|---|---|---|
+| `baseline`, aynı robot | %83 | %0 (%100 altında) | 0.14 ± 0.06 m | 0.05 ± 0.03 m |
+| `baseline`, farklı robotlar | %83 | %0 (%100 altında) | 0.14 ± 0.06 m | 0.08 ± 0.05 m |
+| `sensor_loss`, aynı robot | %88 | %0 (%100 altında) | 0.86 ± 0.48 m | 0.08 ± 0.04 m |
+| `degraded`, aynı robot | %35 | %1 (%63 üstünde) | 2.85 ± 1.77 m | 2.14 ± 1.40 m |
+
+- Doğruluk ~20 kat arttı. Aşırı güven kayboldu ve "aynı robot" ile "farklı robotlar" artık
+  aynı sonucu veriyor.
+- Filtre şimdi temkinli: ANEES ~0.6, yani belirsizliği ~5 kat büyük gösteriyor. Olası sebep,
+  aynı taramayı paylaşan ardışık ICP ölçümlerinin korelasyonu. Bu açık bir konu.
+- `degraded`'da teker kayması modelde yok; aşırı güven sürüyor.
+- Ayrıntılar raporda: [docs/teorik_rapor.md §11.5–11.6](docs/teorik_rapor.md#115-monte-carlo-testi-tek-koşu-neyi-gizliyor).
 
 > **Not:** Bu sürümün Gazebo çıktı klasörleri (`results/gazebo_*`) bu kayıtta yer almıyor.
 > Gazebo koşuları sonraki bir sürümde yeni kestiriciyle tekrarlandı ve bu klasörlerin üzerine
 > yazıldı. Bu sürümün Gazebo sonuçları aşağıdaki tablolarda kayıtlı.
 
-Aynı kestirici Gazebo'da (`results/gazebo_<senaryo>/`, gerçek zamanlı, seed 1):
+İlk sürüm kestirici Gazebo'da (`results/gazebo_<senaryo>/`, gerçek zamanlı, seed 1). Gazebo
+koşuları son kestiriciyle henüz tekrarlanmadı, bu yüzden Python satırları da ilk sürümün
+sayıları:
 
 | Senaryo | Platform | Dead reckoning ATE [m] | Sadece filtre ATE [m] | SLAM smoothed ATE [m] | Filtre NEES ort. (bantta %) | Loop closure kabul / yanlış | SLAM harita precision |
 |---|---|---|---|---|---|---|---|
@@ -257,7 +308,7 @@ Hata bütçesi bu yüzden Python'dakinden farklı.
   - Gerçek kayma ve gövde dinamiği, ideal 2D gürültü modelinin hesaba katmadığı hatalar
     ekliyor. Bu, "neden füzyon başarısız olur" başlığı için iyi bir tartışma malzemesi.
 
-## Karşılaşılan sorunlar ve çözümler
+## Geliştirme sırasında öğrendiklerimiz (rapor için notlar)
 
 1. **Tek adımlık hız gecikmesi.** Pozu bir önceki adımın ω'sıyla ilerletmek her dönüşte
    yaklaşık ω·dt kadar yaw hatası bırakıyordu. Kovaryans bu hatayı bilmediği için NEES
@@ -267,10 +318,10 @@ Hata bütçesi bu yüzden Python'dakinden farklı.
    bilgiyi defalarca saymak demekti ve filtre aşırı güvenli hale geliyordu. Çözüm, keyframe
    başına tek bir ölçüm.
 3. **Modellenmemiş sistematik teker hatası.** Teker yarıçapı hatası tekerin ω ölçümünü
-   saptırıyor, bu sapma da gyro bias kestirimine sızıyor. Tekere fazladan ölçüm
-   belirsizliği eklemek gerekti.
+   saptırıyor, bu sapma da gyro bias kestirimine sızıyor. İlk çözüm tekere fazladan ölçüm
+   belirsizliği eklemekti. Monte Carlo testi bunun yetmediğini gösterdi (madde 12).
 4. **Robust kernel tek başına yetmiyor.**
-   - Cauchy kernel yanlış loop closure'ları bastırıyor (aliasing'de ATE 43 → 1.2 m).
+   - Cauchy kernel yanlış loop closure'ları bastırıyor (aliasing'de ATE 56 → 0.08 m).
    - DCS (Φ = 1…50) doğru kenarları da bastırdı.
    - Tutarsız (aşırı güvenli) bir ön uç, *gerçek* büyük düzeltmeleri de aykırı gibi
      gösterir. Bu yüzden ön uçta adaptif kovaryans gerekti.
@@ -278,7 +329,9 @@ Hata bütçesi bu yüzden Python'dakinden farklı.
    ıraksattı. Model hatası ile ölçüm hatasını ayırmak için adaptasyonu yalnızca yüksek
    kaliteli eşleşmelerle sınırladık.
 6. **Koridor dejenerasyonu.** Gürültülü yüzey normalleri koridor ekseninde sahte bilgi
-   üretiyor. ICP'nin belirsizliği ideal durumdakinden küçük çıkıyor.
+   üretiyor. ICP'nin belirsizliği ideal durumdakinden küçük çıkıyor. Son sürümde bilgisi
+   en güçlü yönün %5'inin altında kalan yön ölçümden tamamen çıkarılıyor
+   (`degenerate_ratio`).
 
 Gazebo'ya taşırken çıkanlar:
 
@@ -317,7 +370,17 @@ Gazebo'ya taşırken çıkanlar:
     - İlk deneme ("iki ardışık ihlal görmeden adapte olma") gerçek gyro arızalarında
       adaptasyonu geciktirdi ve Python sensor_loss'u 4.2 → 8.0 m'ye kötüleştirdi.
     - Çözüm: adaptasyonu yalnızca *iyi koşullanmış* eşleşmelere tanımak
-      (`trusted_max_std: 0.08`). Dejenere bir eşleşme tahmini ezemiyor.
+      (`trusted_max_std: 0.08`). Dejenere bir eşleşme tahmini ezemiyor. Son sürümde
+      ICP kovaryansı artık şişirilmediği için eşik 0.025'e indi.
+
+Monte Carlo testiyle çıkan:
+
+12. **Sistematik hatayı beyaz gürültü saymak.** Madde 3'teki ek varyans tek koşuda tutarlı
+    görünüyordu (%94 bantta). 20 koşunun ortalaması ise filtrenin rota sonunda ~3 kat aşırı
+    güvenli olduğunu gösterdi.
+    - Sabit bir hatanın etkisi yolla doğrusal, beyaz gürültününki karekökle büyür.
+    - Çözüm: Teker ölçek faktörlerini duruma eklemek (`estimate_wheel_scale`). Filtre ATE'si
+      3.15'ten 0.14 m'ye indi.
 
 ## İlerleme günlüğü
 
@@ -326,6 +389,7 @@ Gazebo'ya taşırken çıkanlar:
 | 2026-12-17 | Kayıt formu ve Konu 14 isterleri incelendi.<br>Python 2D simülatörü yazıldı: 110×40 m endüstriyel yapı, 18 özdeş raf, 40 m koridor, teker / gyro / 2D LiDAR modelleri, arıza enjeksiyonu.<br>Kestirim çekirdeği: EKF + ICP ön uç, pose graph arka uç, loop closure, occupancy grid, metrikler.<br>6 senaryo koşuldu; çıktılar `results/<senaryo>/`. | Çalışan: simülatör, kestirici, 6 senaryo, birim testleri.<br>İlk sonuç (baseline): filtre ATE 3.16 m, SLAM 0.06 m.<br>Karar: hibrit yaklaşım (Python + ROS 2 / Gazebo); ground truth yalnızca değerlendirmede kullanılır; yanlış eşleşmelere karşı Cauchy robust kernel (aliasing 41.4 m → 1.2 m). | Aynı çekirdeği ROS 2 / Gazebo'da çalıştırmak. |
 | 2026-12-18 | ROS 2 Humble + Gazebo Classic 11 paketi `gdslam_ros`: estimator, fault_injector, route_follower düğümleri; dünya Python'dan üretiliyor (`export_world.py`).<br>`compare:=true` ile robot_localization ve slam_toolbox aynı koşuda.<br>baseline, sensor_loss, degraded Gazebo'da koşuldu. | Çalışan: Gazebo simülasyonu, RViz görselleştirmesi, karşılaştırma.<br>Sorunlar: LiDAR'ın robotun kendi gövdesini görmesi ve zaman damgası sırası; ikisi de çözüldü.<br>İlk Gazebo filtre ATE: 4.21 / 10.97 / 7.60 m; online SLAM 2.19 m, slam_toolbox 0.66 m. | Teorik raporu yazmak. |
 | 2026-12-18 | Teorik rapor `docs/teorik_rapor.md`: Bayes filtresi, EKF / UKF / PF, teker / görsel / LiDAR odometrisi, gözlemlenebilirlik, factor graph, filtering ve smoothing, loop closure, NEES / NIS, füzyonun başarısızlık nedenleri. | Rapor tamamlandı.<br>Açık soru: tek koşudaki NEES testi tutarlılığı kanıtlamaya yetiyor mu? | Monte Carlo tutarlılık testi. |
+| 2026-12-18 | `simulation/monte_carlo.py`: 20 koşuluk ANEES testi.<br>Teker ölçek faktörleri filtrenin durumuna eklendi.<br>Ardışık ICP hatalarının korelasyonu ölçüldü (−0.38) ve MA(1) gürültü modeli eklendi. | Bulgu: tek koşuda NEES %94 bantta, 20 koşuda ANEES yalnızca %25 bantta (aşırı güven).<br>Ölçek kestirimiyle filtre ATE 3.15 → 0.14 m, ama ANEES 0.6 (aşırı temkin).<br>MA(1) modeliyle ANEES 1.98 (beklenen 3). | EKF / UKF / PF karşılaştırması; Gazebo'yu yeni kestiriciyle yeniden koşmak. |
 
 ## Klasör düzeni
 

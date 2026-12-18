@@ -1,0 +1,61 @@
+{
+  "runs": 20,
+  "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015,
+    1016,
+    1017,
+    1018,
+    1019
+  ],
+  "anees_band": [
+    2.0240874021420914,
+    4.16488374385866
+  ],
+  "filter": {
+    "anees_time_mean": 35.79582252490503,
+    "anees_time_median": 44.760886702486616,
+    "frac_in_band": 0.008310926423857248,
+    "frac_above": 0.6326081642630164,
+    "frac_below": 0.35908090931312636,
+    "single_run_frac_in_band": 0.3526704962111953
+  },
+  "smoothed": {
+    "mean": 506.7189702505531,
+    "median": 99.68217568856727,
+    "frac_in_single_run_band": 0.3525854248563653
+  },
+  "ate_filter": {
+    "mean": 2.8525526777568992,
+    "std": 1.766399626914189,
+    "max": 7.561095068988545
+  },
+  "ate_smoothed": {
+    "mean": 2.1439126122601246,
+    "std": 1.4022514547772873,
+    "median": 2.036172354921586,
+    "max": 4.8126834744361
+  },
+  "loop_closures": {
+    "accepted_mean": 16.6,
+    "wrong_mean": 1.05,
+    "runs_with_wrong": 10
+  },
+  "all_completed": true,
+  "scenario": "degraded",
+  "randomize_systematic": false
+}
