@@ -1,0 +1,156 @@
+{
+  "scenario": "sensor_loss",
+  "description": "LiDAR blackout (60 s), gyro bias step and gyro dropout.",
+  "seed": 1,
+  "ate_online": {
+    "dead_reckoning": {
+      "rmse": 59.97752337153113,
+      "mean": 48.71669069381254,
+      "max": 141.27345283287963,
+      "final": 54.77712063494052,
+      "yaw_rmse_deg": 114.65568687953106
+    },
+    "filter_only": {
+      "rmse": 0.6792537616414774,
+      "mean": 0.4822916644303671,
+      "max": 1.7047420222106415,
+      "final": 0.4541368721266005,
+      "yaw_rmse_deg": 1.0263592732367957
+    },
+    "slam": {
+      "rmse": 0.6095124629811753,
+      "mean": 0.3845509741828647,
+      "max": 2.176992316233606,
+      "final": 0.006837330153632305,
+      "yaw_rmse_deg": 1.0067339769365464
+    }
+  },
+  "ate_keyframes": {
+    "filter_only": {
+      "rmse": 0.6845398492855599,
+      "mean": 0.49028364427036025,
+      "max": 1.6999684330944012,
+      "final": 0.4567597549682072,
+      "yaw_rmse_deg": 1.0454682198843543
+    },
+    "slam_smoothed": {
+      "rmse": 0.048271944783595123,
+      "mean": 0.03737686793021374,
+      "max": 0.20558766615528587,
+      "final": 0.013648876322806591,
+      "yaw_rmse_deg": 0.26978374183778364
+    }
+  },
+  "rpe_10m": {
+    "dead_reckoning": {
+      "trans_rmse": 0.5280475245566709,
+      "rot_rmse_deg": 6.251976291444639,
+      "drift_pct": 5.053171002583966
+    },
+    "filter_only": {
+      "trans_rmse": 0.13230065133563657,
+      "rot_rmse_deg": 0.4755283854203912,
+      "drift_pct": 0.604479834537597
+    },
+    "slam": {
+      "trans_rmse": 0.24520136521607788,
+      "rot_rmse_deg": 0.5963084821358071,
+      "drift_pct": 1.0260538637543344
+    },
+    "slam_smoothed": {
+      "trans_rmse": 0.04976303883899996,
+      "rot_rmse_deg": 0.35372804653241063,
+      "drift_pct": 0.1767976940111648
+    }
+  },
+  "nees_filter": {
+    "mean_nees": 5.086417213652736,
+    "expected": 3.0,
+    "band": [
+      0.21579528262389797,
+      9.348403604496148
+    ],
+    "frac_in_band": 0.9008600095556617,
+    "frac_above": 0.09125656951743909
+  },
+  "nees_smoothed": {
+    "mean_nees": 34.875151876874064,
+    "expected": 3.0,
+    "band": [
+      0.21579528262389797,
+      9.348403604496148
+    ],
+    "frac_in_band": 0.8238866396761133,
+    "frac_above": 0.1437246963562753
+  },
+  "loop_closure": {
+    "candidates_checked": 334,
+    "accepted": 18,
+    "accepted_correct": 18,
+    "accepted_wrong": 0,
+    "rejected": {
+      "poor_fit": 316,
+      "gated": 0
+    },
+    "mean_final_weight_correct": 0.9522272165568191,
+    "mean_final_weight_wrong": null
+  },
+  "scan_matching": {
+    "attempts": 419,
+    "used_fraction": 0.9164677804295943,
+    "adaptations": 17
+  },
+  "map": {
+    "reference": {
+      "precision": 0.9916514479519958,
+      "mean_err": 0.0644433263337388,
+      "occupied_cells": 7666,
+      "recall": 1.0
+    },
+    "filter_only": {
+      "precision": 0.6368710429856714,
+      "mean_err": 0.369553681908477,
+      "occupied_cells": 12004,
+      "recall": 0.8021132272371511
+    },
+    "slam": {
+      "precision": 0.9994445061659816,
+      "mean_err": 0.06918492021797633,
+      "occupied_cells": 9001,
+      "recall": 0.9894338638142447
+    }
+  },
+  "keyframes": 494,
+  "bias_final": {
+    "true": 0.024,
+    "est": 0.023669886982804672
+  },
+  "wheel_scale": {
+    "true": [
+      0.998,
+      1.003
+    ],
+    "est": [
+      1.001964525155117,
+      0.9968503963669194
+    ],
+    "std": [
+      0.0002702209293042375,
+      0.00026901952231817776
+    ],
+    "estimated": true
+  },
+  "platform": "gazebo",
+  "diagnostics": {
+    "steps": 8372,
+    "steps_without_gyro": 658,
+    "imu_samples": 38129,
+    "scans": 3587,
+    "max_scan_lag": 0.05000000000000002,
+    "late_scans": 1,
+    "mean_imu_samples_per_step": 4.554347826086956
+  },
+  "runtime_s": 481.52438974380493,
+  "sim_time_s": 418.842,
+  "route_completed": true
+}

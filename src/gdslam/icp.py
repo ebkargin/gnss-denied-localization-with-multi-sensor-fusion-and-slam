@@ -17,6 +17,7 @@ class IcpResult:
     min_eig: float
     iterations: int
     converged: bool
+    cov_noise: np.ndarray | None = None
 
     def ok(self, min_inlier=0.6, max_rmse=0.1, min_eig=0.0) -> bool:
         return (self.converged and self.inlier_ratio >= min_inlier
@@ -88,9 +89,10 @@ def icp(src: LaserScan, dst: LaserScan, init, *, max_iter: int = 30,
     evals, evecs = np.linalg.eigh(H)
     var = np.minimum(sig2 / np.maximum(evals, 1e-12), max_var)
     cov = evecs @ np.diag(var) @ evecs.T + np.diag(np.square(min_std))
+    cov_noise = cov.copy()
     et, vt = np.linalg.eigh(H[:2, :2])
     if degenerate_ratio > 0 and et[0] < degenerate_ratio * et[1]:
         u = np.array([vt[0, 0], vt[1, 0], 0.0])
         cov = cov + max_var * np.outer(u, u)
     min_eig = float(et[0]) / max(inl.sum(), 1)
-    return IcpResult(T, cov, inlier_ratio, rmse, min_eig, it, converged)
+    return IcpResult(T, cov, inlier_ratio, rmse, min_eig, it, converged, cov_noise)

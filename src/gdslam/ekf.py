@@ -6,9 +6,10 @@ from . import se2
 
 POSE = slice(0, 3)
 SCALE = slice(6, 8)
-CLONE = slice(8, 11)
+NOISE = slice(8, 11)
+CLONE = slice(11, 14)
 IV, IW, IB, ISL, ISR = 3, 4, 5, 6, 7
-N = 11
+N = 14
 
 
 class PoseEKF:
@@ -30,6 +31,8 @@ class PoseEKF:
             self.P[ISL, ISL] = self.P[ISR, ISR] = cfg.get("init_scale_std", 0.005) ** 2
         self.has_clone = False
         self.adaptations = 0
+        self.ma = float(cfg.get("icp_ma_coeff", 0.0) or 0.0)
+        self._noise_valid = False
 
     def predict_velocity(self, dt: float):
         Q = np.zeros((N, N))
@@ -57,19 +60,29 @@ class PoseEKF:
         F[2, IW] = dt
         self.P = F @ self.P @ F.T
 
-    def _update(self, y, H, R, gate=None):
-        S = H @ self.P @ H.T + R
-        S_inv = np.linalg.inv(S)
-        nis = float(y @ S_inv @ y)
-        if gate is not None and nis > gate:
-            return nis, False
-        K = self.P @ H.T @ S_inv
-        self.x = self.x + K @ y
+    def _innovation(self, x, P, h, H, z, R, ang):
+        y = z - h(x)
+        y[ang] = se2.wrap(y[ang])
+        return y, H @ P @ H.T + R, P @ H.T
+
+    @staticmethod
+    def _gain(x, P, y, S, C):
+        K = C @ np.linalg.inv(S)
+        x = x + K @ y
+        P = P - K @ S @ K.T
+        return x, 0.5 * (P + P.T)
+
+    def _wrap_state(self):
         self.x[2] = se2.wrap(self.x[2])
         self.x[CLONE.stop - 1] = se2.wrap(self.x[CLONE.stop - 1])
-        ikh = np.eye(N) - K @ H
-        self.P = ikh @ self.P @ ikh.T + K @ R @ K.T
-        self.P = 0.5 * (self.P + self.P.T)
+
+    def _update(self, h, H, z, R, gate=None, ang=()):
+        y, S, C = self._innovation(self.x, self.P, h, H, z, R, list(ang))
+        nis = float(y @ np.linalg.solve(S, y))
+        if gate is not None and nis > gate:
+            return nis, False
+        self.x, self.P = self._gain(self.x, self.P, y, S, C)
+        self._wrap_state()
         return nis, True
 
     def update_wheels(self, dl: float, dr: float, dt: float, wheel_base: float):
@@ -84,9 +97,9 @@ class PoseEKF:
         ])
         R[0, 0] += c.get("wheel_v_extra_std", 0.0) ** 2
         R[1, 1] += c.get("wheel_w_extra_std", 0.0) ** 2
-        h, H = self.wheel_model(self.x, wheel_base)
-        y = z - h
-        return self._update(y, H, R, c.get("wheel_gate"))
+        _, H = self.wheel_model(self.x, wheel_base)
+        return self._update(lambda x: self.wheel_model(x, wheel_base)[0], H, z, R,
+                            c.get("wheel_gate"))
 
     @staticmethod
     def wheel_model(x, b):
@@ -106,8 +119,8 @@ class PoseEKF:
         H[0, IB] = 1.0
         std = self.cfg.get("gyro_noise_std", 3e-3) if std is None else std
         R = np.array([[std ** 2]])
-        y = np.array([w_meas - self.x[IW] - self.x[IB]])
-        return self._update(y, H, R, self.cfg.get("gyro_gate"))
+        return self._update(lambda x: x[[IW]] + x[[IB]], H, np.array([w_meas]), R,
+                            self.cfg.get("gyro_gate"))
 
     def make_clone(self):
         J = np.eye(N)
@@ -125,27 +138,58 @@ class PoseEKF:
         J[:, CLONE] = ja
         return se2.between(a, b), J @ self.P @ J.T
 
-    def update_relative(self, z, R, trusted: bool = True):
+    def reset_match_noise(self):
+        self.x[NOISE] = 0.0
+        self.P[NOISE, :] = 0.0
+        self.P[:, NOISE] = 0.0
+        self._noise_valid = False
+
+    def update_relative(self, z, R, trusted: bool = True, R_noise=None):
+        R_noise = R if R_noise is None else R_noise
+        theta = self.ma if self._noise_valid else 0.0
+        Rw = R_noise / (1.0 + self.ma ** 2) if self._noise_valid else R_noise
+        Rd = R - R_noise
         a, b = self.x[CLONE], self.x[POSE]
         ja, jb = se2.between_jacobians(a, b)
-        H = np.zeros((3, N))
+        M = N + 3
+        xa = np.r_[self.x, np.zeros(3)]
+        Pa = np.zeros((M, M))
+        Pa[:N, :N] = self.P
+        Pa[N:, N:] = Rw
+        H = np.zeros((3, M))
         H[:, POSE] = jb
         H[:, CLONE] = ja
-        y = z - se2.between(a, b)
-        y[2] = se2.wrap(y[2])
+        H[:, NOISE] = theta * np.eye(3)
+        H[:, N:] = np.eye(3)
+
+        def h(xa):
+            return se2.between(xa[CLONE], xa[POSE]) + theta * xa[NOISE] + xa[N:]
+
+        y, S, C = self._innovation(xa, Pa, h, H, z, Rd, [2])
+        nis = float(y @ np.linalg.solve(S, y))
         thr = self.cfg.get("adaptive_nis")
-        if thr:
-            S = H @ self.P @ H.T + R
-            nis = float(y @ np.linalg.solve(S, y))
-            if nis > thr:
-                if not trusted:
-                    return nis, False
-                beta = min(nis / thr - 1.0, self.cfg.get("adaptive_max_scale", 100.0) - 1.0)
-                jb_inv = np.linalg.inv(jb)
-                self.P[POSE, POSE] += beta * jb_inv @ S @ jb_inv.T
-                self.P[IB, IB] += self.cfg.get("adaptive_bias_std", 0.01) ** 2
-                self.adaptations += 1
-        return self._update(y, H, R, self.cfg.get("icp_gate"))
+        gate = self.cfg.get("icp_gate")
+        if thr and nis > thr and not trusted:
+            self.reset_match_noise()
+            return nis, False
+        if gate is not None and nis > gate:
+            self.reset_match_noise()
+            return nis, False
+        if thr and nis > thr:
+            beta = min(nis / thr - 1.0, self.cfg.get("adaptive_max_scale", 100.0) - 1.0)
+            jb_inv = np.linalg.inv(jb)
+            Pa[POSE, POSE] += beta * jb_inv @ S @ jb_inv.T
+            Pa[IB, IB] += self.cfg.get("adaptive_bias_std", 0.01) ** 2
+            self.adaptations += 1
+            y, S, C = self._innovation(xa, Pa, h, H, z, Rd, [2])
+        xa, Pa = self._gain(xa, Pa, y, S, C)
+        keep = np.arange(N)
+        keep[NOISE] = np.arange(N, M)
+        self.x = xa[keep]
+        self.P = Pa[np.ix_(keep, keep)]
+        self._wrap_state()
+        self._noise_valid = self.ma != 0.0
+        return nis, True
 
     def apply_correction(self, C):
         self.x[POSE] = se2.compose(C, self.x[POSE])

@@ -38,6 +38,7 @@ def simulate(cfg: dict, live=False, record=None, viz_every=1.0, verbose=True) ->
     robot = DiffDriveRobot(world.start_pose, rc["wheel_base"])
     ctrl = PathFollower(world.route, rc["v_max"], rc["w_max"], rc["lookahead"])
     sensors = SensorSuite(cfg["sensors"], cfg["faults"], world, rng)
+    cfg["estimator"]["ekf"].setdefault("pf_seed", int(cfg.get("seed", 0)) * 7 + 11)
     system = SlamSystem(world.start_pose, cfg["estimator"], world.bounds, rc["wheel_base"])
     dt, every, t_max = cfg["sim"]["dt"], cfg["sim"]["lidar_every"], cfg["sim"]["t_max"]
 

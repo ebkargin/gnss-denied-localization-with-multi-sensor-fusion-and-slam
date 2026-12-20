@@ -1,0 +1,156 @@
+{
+  "scenario": "degraded",
+  "description": "Wheel slip zone, dusty zone with degraded LiDAR.",
+  "seed": 1,
+  "ate_online": {
+    "dead_reckoning": {
+      "rmse": 66.54882477522061,
+      "mean": 53.79600900987861,
+      "max": 155.1305675909756,
+      "final": 53.0636147234942,
+      "yaw_rmse_deg": 116.12813373570239
+    },
+    "filter_only": {
+      "rmse": 2.995869120615685,
+      "mean": 2.2760642576151002,
+      "max": 6.169265454014614,
+      "final": 1.3939200394855595,
+      "yaw_rmse_deg": 2.3441446213453303
+    },
+    "slam": {
+      "rmse": 2.635433247991939,
+      "mean": 1.9282801310816002,
+      "max": 6.016818993963801,
+      "final": 4.803869094259246,
+      "yaw_rmse_deg": 2.84855816991359
+    }
+  },
+  "ate_keyframes": {
+    "filter_only": {
+      "rmse": 3.04057289121705,
+      "mean": 2.3206254343863852,
+      "max": 6.1718070131945515,
+      "final": 1.4293902575547437,
+      "yaw_rmse_deg": 2.321103682436835
+    },
+    "slam_smoothed": {
+      "rmse": 2.3137271455719275,
+      "mean": 1.5453235069995213,
+      "max": 5.843941845504181,
+      "final": 4.675787289649025,
+      "yaw_rmse_deg": 4.338708198977684
+    }
+  },
+  "rpe_10m": {
+    "dead_reckoning": {
+      "trans_rmse": 0.7437345892126371,
+      "rot_rmse_deg": 7.501754978041726,
+      "drift_pct": 6.2804685096818025
+    },
+    "filter_only": {
+      "trans_rmse": 0.18831850684668575,
+      "rot_rmse_deg": 0.9497023332482222,
+      "drift_pct": 0.8913194092992984
+    },
+    "slam": {
+      "trans_rmse": 1.1891836437973125,
+      "rot_rmse_deg": 1.4229234513392135,
+      "drift_pct": 3.255925779965221
+    },
+    "slam_smoothed": {
+      "trans_rmse": 0.20201017583688474,
+      "rot_rmse_deg": 1.2306354389969152,
+      "drift_pct": 0.7313208935829383
+    }
+  },
+  "nees_filter": {
+    "mean_nees": 62.0308308769691,
+    "expected": 3.0,
+    "band": [
+      0.21579528262389797,
+      9.348403604496148
+    ],
+    "frac_in_band": 0.33456760630673676,
+    "frac_above": 0.6365265169612996
+  },
+  "nees_smoothed": {
+    "mean_nees": 1087.8681346492453,
+    "expected": 3.0,
+    "band": [
+      0.21579528262389797,
+      9.348403604496148
+    ],
+    "frac_in_band": 0.32665330661322645,
+    "frac_above": 0.6713426853707415
+  },
+  "loop_closure": {
+    "candidates_checked": 607,
+    "accepted": 14,
+    "accepted_correct": 12,
+    "accepted_wrong": 2,
+    "rejected": {
+      "poor_fit": 593,
+      "gated": 0
+    },
+    "mean_final_weight_correct": 0.9382731260940326,
+    "mean_final_weight_wrong": 0.00021720299747221626
+  },
+  "scan_matching": {
+    "attempts": 498,
+    "used_fraction": 0.7991967871485943,
+    "adaptations": 63
+  },
+  "map": {
+    "reference": {
+      "precision": 0.9913148636763413,
+      "mean_err": 0.06399308688634613,
+      "occupied_cells": 9096,
+      "recall": 1.0
+    },
+    "filter_only": {
+      "precision": 0.3333828996282528,
+      "mean_err": 1.0871913021578659,
+      "occupied_cells": 13450,
+      "recall": 0.5388082673702727
+    },
+    "slam": {
+      "precision": 0.5033355027660267,
+      "mean_err": 0.6981789197582261,
+      "occupied_cells": 12292,
+      "recall": 0.6543535620052771
+    }
+  },
+  "keyframes": 499,
+  "bias_final": {
+    "true": 0.004,
+    "est": 0.003965744676778662
+  },
+  "wheel_scale": {
+    "true": [
+      0.998,
+      1.003
+    ],
+    "est": [
+      1.0022310885417252,
+      0.9971518569984466
+    ],
+    "std": [
+      0.00028672260889899123,
+      0.0002858462281300202
+    ],
+    "estimated": true
+  },
+  "platform": "gazebo",
+  "diagnostics": {
+    "steps": 8372,
+    "steps_without_gyro": 62,
+    "imu_samples": 41102,
+    "scans": 4187,
+    "max_scan_lag": 0.05000000000000002,
+    "late_scans": 1,
+    "mean_imu_samples_per_step": 4.909460105112279
+  },
+  "runtime_s": 482.9744441509247,
+  "sim_time_s": 418.844,
+  "route_completed": true
+}

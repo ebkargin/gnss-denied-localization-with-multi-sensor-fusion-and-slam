@@ -27,28 +27,28 @@
     4.16488374385866
   ],
   "filter": {
-    "anees_time_mean": 0.8925889755350547,
-    "anees_time_median": 0.7660147374192197,
-    "frac_in_band": 0.001955512099731117,
-    "frac_above": 0.0001222195062331948,
-    "frac_below": 0.9979222683940356,
-    "single_run_frac_in_band": 0.8757760938645808
+    "anees_time_mean": 1.922988989892977,
+    "anees_time_median": 1.9261405321278162,
+    "frac_in_band": 0.3315815204106575,
+    "frac_above": 0.002199951112197507,
+    "frac_below": 0.6662185284771449,
+    "single_run_frac_in_band": 0.9665057443167929
   },
   "smoothed": {
-    "mean": 30.89652478553718,
-    "median": 3.515890537557734,
-    "frac_in_single_run_band": 0.8898979591836734
+    "mean": 31.029398596593506,
+    "median": 3.6906845078840353,
+    "frac_in_single_run_band": 0.8869387755102041
   },
   "ate_filter": {
-    "mean": 0.862193689777398,
-    "std": 0.4794390260930558,
-    "max": 1.7245393859521185
+    "mean": 0.8590950937618563,
+    "std": 0.48864750790221045,
+    "max": 1.7125835218090264
   },
   "ate_smoothed": {
-    "mean": 0.07516136222453751,
-    "std": 0.04414235803405738,
-    "median": 0.06629054635041531,
-    "max": 0.20052389048182362
+    "mean": 0.0725640899656241,
+    "std": 0.042730893590836636,
+    "median": 0.06743976412544722,
+    "max": 0.19782064848910164
   },
   "loop_closures": {
     "accepted_mean": 20.15,
@@ -57,5 +57,7 @@
   },
   "all_completed": true,
   "scenario": "sensor_loss",
-  "randomize_systematic": false
+  "randomize_systematic": false,
+  "method": "ekf",
+  "runtime_s_mean": 20.903880393505098
 }

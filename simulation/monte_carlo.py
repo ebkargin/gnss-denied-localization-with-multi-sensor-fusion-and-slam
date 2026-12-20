@@ -23,11 +23,12 @@ DOF = 3
 WHEEL_SCALE_STD = 0.002
 
 
-def run_one(path: str, seed: int, randomize: bool) -> dict:
+def run_one(path: str, seed: int, randomize: bool, filt: str = "ekf") -> dict:
     from config import load_config
     from run import simulate
 
     cfg = load_config(path, {"seed": seed})
+    cfg["estimator"]["ekf"]["filter"] = filt
     if randomize:
         rng = np.random.default_rng(seed + 1_000_003)
         s = cfg["sensors"]
@@ -36,7 +37,7 @@ def run_one(path: str, seed: int, randomize: bool) -> dict:
     res, _ = simulate(cfg, verbose=False)
     m = res["metrics"]
     return dict(
-        seed=seed, t=res["t"], nees=res["nees_filter"],
+        seed=seed, t=res["t"], nees=res["nees_filter"], runtime=m["runtime_s"],
         nees_smoothed=res.get("nees_smoothed", np.zeros(0)),
         ate_filter=m["ate_online"]["filter_only"]["rmse"],
         ate_smoothed=m["ate_keyframes"]["slam_smoothed"]["rmse"],
@@ -126,6 +127,8 @@ def main():
     ap.add_argument("--seed0", type=int, default=1000, help="seeds are seed0 .. seed0+runs-1")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     ap.add_argument("--randomize-systematic", action="store_true")
+    ap.add_argument("--filter", default="ekf", choices=["ekf", "ukf", "pf"],
+                    help="estimation method for the front end (same measurements)")
     ap.add_argument("--out", default=str(ROOT / "results" / "monte_carlo"))
     args = ap.parse_args()
 
@@ -133,7 +136,8 @@ def main():
     results: dict[str, list] = {p: [] for p, _ in jobs}
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=args.workers) as ex:
-        futs = {ex.submit(run_one, p, s, args.randomize_systematic): (p, s) for p, s in jobs}
+        futs = {ex.submit(run_one, p, s, args.randomize_systematic, args.filter): (p, s)
+                for p, s in jobs}
         for i, fut in enumerate(as_completed(futs), 1):
             p, s = futs[fut]
             results[p].append(fut.result())
@@ -142,11 +146,14 @@ def main():
     from config import load_config
     for p, runs in results.items():
         runs.sort(key=lambda r: r["seed"])
-        name = load_config(p)["name"] + ("_random" if args.randomize_systematic else "")
+        name = (load_config(p)["name"] + ("_random" if args.randomize_systematic else "")
+                + ("" if args.filter == "ekf" else f"_{args.filter}"))
         out = Path(args.out) / name
         out.mkdir(parents=True, exist_ok=True)
         summary, arrays = analyse(runs)
-        summary.update(scenario=name, randomize_systematic=args.randomize_systematic)
+        summary.update(scenario=name, randomize_systematic=args.randomize_systematic,
+                       method=args.filter,
+                       runtime_s_mean=float(np.mean([r["runtime"] for r in runs])))
         (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
         np.savez_compressed(out / "anees.npz", **arrays)
         plot(summary, arrays, name, out / "anees.png")

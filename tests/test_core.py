@@ -132,3 +132,31 @@ def test_wheel_scale_is_estimated():
     res, _ = simulate(cfg, verbose=False)
     est = res["metrics"]["wheel_scale"]["est"]
     assert abs(est[0] - 0.998) < 0.002 and abs(est[1] - 1.003) < 0.002, est
+
+
+def test_ukf_matches_ekf_on_linear_update():
+    from gdslam.ekf import N, PoseEKF
+    from gdslam.filters import PoseUKF
+    rng = np.random.default_rng(5)
+    A = rng.normal(size=(N, N))
+    P = A @ A.T * 1e-3
+    x = rng.normal(size=N) * 0.1
+    a, b = PoseEKF((0, 0, 0), {}), PoseUKF((0, 0, 0), {})
+    for f in (a, b):
+        f.x, f.P = x.copy(), P.copy()
+        f.update_gyro(0.3, 0.01)
+    assert np.allclose(a.x, b.x, atol=1e-9) and np.allclose(a.P, b.P, atol=1e-9)
+
+
+@pytest.mark.parametrize("kind", ["ukf", "pf"])
+def test_alternative_filters_track(kind):
+    import sys
+    sys.path.insert(0, "simulation")
+    from config import load_config
+    from run import simulate
+    cfg = load_config("simulation/scenarios/baseline.yaml",
+                      {"sim": {"t_max": 40.0}, "estimator": {"ekf": {"filter": kind}}})
+    res, _ = simulate(cfg, verbose=False)
+    m = res["metrics"]
+    assert m["ate_online"]["filter_only"]["rmse"] < 0.3
+    assert m["nees_filter"]["frac_in_band"] > (0.5 if kind == "pf" else 0.7)

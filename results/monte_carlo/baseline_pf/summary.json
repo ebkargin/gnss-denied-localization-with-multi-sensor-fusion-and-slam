@@ -1,0 +1,63 @@
+{
+  "runs": 20,
+  "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015,
+    1016,
+    1017,
+    1018,
+    1019
+  ],
+  "anees_band": [
+    2.0240874021420914,
+    4.16488374385866
+  ],
+  "filter": {
+    "anees_time_mean": 62.94311877107817,
+    "anees_time_median": 23.9391520129289,
+    "frac_in_band": 0.08054265460767539,
+    "frac_above": 0.8867025177218284,
+    "frac_below": 0.032754827670496214,
+    "single_run_frac_in_band": 0.5157357614275239
+  },
+  "smoothed": {
+    "mean": 7.37952629700983,
+    "median": 3.1812990595159993,
+    "frac_in_single_run_band": 0.866734693877551
+  },
+  "ate_filter": {
+    "mean": 0.36285854759227604,
+    "std": 0.23192395337137545,
+    "max": 1.112879658786012
+  },
+  "ate_smoothed": {
+    "mean": 0.05401881177545455,
+    "std": 0.02559796952451473,
+    "median": 0.05021693641552523,
+    "max": 0.09885347110908836
+  },
+  "loop_closures": {
+    "accepted_mean": 24.05,
+    "wrong_mean": 0.4,
+    "runs_with_wrong": 8
+  },
+  "all_completed": true,
+  "scenario": "baseline_pf",
+  "randomize_systematic": false,
+  "method": "pf",
+  "runtime_s_mean": 40.197946631908415
+}

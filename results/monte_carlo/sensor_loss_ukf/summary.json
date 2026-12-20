@@ -1,0 +1,63 @@
+{
+  "runs": 20,
+  "seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013,
+    1014,
+    1015,
+    1016,
+    1017,
+    1018,
+    1019
+  ],
+  "anees_band": [
+    2.0240874021420914,
+    4.16488374385866
+  ],
+  "filter": {
+    "anees_time_mean": 5.213007257997564,
+    "anees_time_median": 2.0506177384811966,
+    "frac_in_band": 0.22573942801271082,
+    "frac_above": 0.2988266927401613,
+    "frac_below": 0.4754338792471278,
+    "single_run_frac_in_band": 0.8484417012955268
+  },
+  "smoothed": {
+    "mean": 31.740333698735302,
+    "median": 4.538516901312072,
+    "frac_in_single_run_band": 0.8624489795918368
+  },
+  "ate_filter": {
+    "mean": 1.1190542992996728,
+    "std": 0.7373501261085333,
+    "max": 2.497621822277124
+  },
+  "ate_smoothed": {
+    "mean": 0.08150110427724054,
+    "std": 0.044852969922123224,
+    "median": 0.07320440785965494,
+    "max": 0.20699578306522579
+  },
+  "loop_closures": {
+    "accepted_mean": 20.1,
+    "wrong_mean": 0.4,
+    "runs_with_wrong": 8
+  },
+  "all_completed": true,
+  "scenario": "sensor_loss_ukf",
+  "randomize_systematic": false,
+  "method": "ukf",
+  "runtime_s_mean": 28.591974008083344
+}

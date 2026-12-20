@@ -50,6 +50,7 @@ estimator:
     estimate_wheel_scale: true
     init_scale_std: 0.005
     scale_rw_std: 1.0e-5
+    icp_ma_coeff: -0.46
     adaptive_nis: 11.34
     adaptive_max_scale: 100.0
     adaptive_bias_std: 0.01

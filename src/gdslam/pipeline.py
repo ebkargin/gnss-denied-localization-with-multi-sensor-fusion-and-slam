@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import se2
-from .ekf import PoseEKF
+from .filters import make_filter
 from .icp import icp
 from .loopclosure import Keyframe, LoopCloser
 from .mapping import OccupancyGrid
@@ -13,8 +13,9 @@ from .posegraph import PoseGraph
 class SlamSystem:
     def __init__(self, start_pose, cfg: dict, map_bounds, wheel_base: float):
         self.cfg = cfg
-        self.ekf = PoseEKF(start_pose, cfg["ekf"])
-        self.ekf_odom = PoseEKF(start_pose, cfg["ekf"])
+        seed = cfg["ekf"].get("pf_seed", 0)
+        self.ekf = make_filter(start_pose, cfg["ekf"], seed)
+        self.ekf_odom = make_filter(start_pose, cfg["ekf"], seed + 1)
         self.dead_reckoning = np.asarray(start_pose, dtype=float).copy()
         self.wheel_base = wheel_base
         be = cfg["backend"]
@@ -62,6 +63,9 @@ class SlamSystem:
         if need:
             if scan is not None and kf.scan is not None:
                 self._scan_match(t, scan, kf.scan, rel)
+            else:
+                for f in (self.ekf, self.ekf_odom):
+                    f.reset_match_noise()
             self._new_keyframe(t, scan)
         if self._map_dirty and t - self._last_rebuild > self.map_period:
             self.rebuild_map(t)
@@ -76,8 +80,11 @@ class SlamSystem:
             trusted = (res.rmse <= acc.get("trusted_max_rmse", 0.035)
                        and res.inlier_ratio >= acc.get("trusted_min_inlier", 0.6)
                        and np.sqrt(evals[-1]) <= acc.get("trusted_max_std", np.inf))
-            nis, ok = self.ekf.update_relative(res.pose, res.cov, trusted)
-            self.ekf_odom.update_relative(res.pose, res.cov, trusted)
+            nis, ok = self.ekf.update_relative(res.pose, res.cov, trusted, res.cov_noise)
+            self.ekf_odom.update_relative(res.pose, res.cov, trusted, res.cov_noise)
+        else:
+            for f in (self.ekf, self.ekf_odom):
+                f.reset_match_noise()
         self.icp_log.append((t, float(ok), nis, np.sqrt(evals[-1]), np.sqrt(evals[0]),
                              res.inlier_ratio))
 

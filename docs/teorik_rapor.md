@@ -218,9 +218,11 @@ Zayıf yanları:
 - Jacobian'ların farklı noktalarda değerlendirilmesi, **gözlemlenemeyen yönlerde sahte bilgi**
   üretebilir. Bu, filtreyi aşırı güvenli yapar (Huang vd., 2010; §7).
 
-**Bizim EKF'miz** (`src/gdslam/ekf.py`) 11 boyutlu bir durum taşır:
+**Bizim EKF'miz** (`src/gdslam/ekf.py`) 14 boyutlu bir durum taşır:
 
-$$x = [\,x,\ y,\ \theta,\ v,\ \omega,\ b_g,\ s_l,\ s_r \mid x_c,\ y_c,\ \theta_c\,]$$
+$$x = [\,x,\ y,\ \theta,\ v,\ \omega,\ b_g,\ s_l,\ s_r \mid n_x,\ n_y,\ n_\theta \mid x_c,\ y_c,\ \theta_c\,]$$
+
+$n$ bir önceki ICP ölçümünün gürültüsüdür; neden gerektiği §11.7'de.
 
 $s_l, s_r$ teker ölçek faktörleridir: teker, gerçek yolunun $s$ katını ölçer (yarıçap hatası;
 Borenstein ve Feng, 1996). Teker ölçüm modeli doğrusal değildir:
@@ -230,7 +232,8 @@ $$h(x) = \begin{bmatrix} \tfrac12 (s_l u_l + s_r u_r) \\ (s_r u_r - s_l u_l)/b \
 
 Burada $u_{l,r}$ gerçek teker hızları, $b$ teker açıklığıdır. Ölçek faktörleri tek başına
 teker ölçümünden gözlemlenemez; gyro $\omega$'yı, LiDAR göreli pozu ölçtüğü için
-gözlemlenebilir olurlar. İlk sürümde bu iki durum yoktu; neden eklendiği §11.5–11.6'da.
+gözlemlenebilir olurlar. İlk sürümde $s$ ve $n$ durumları yoktu; neden eklendikleri
+§11.5–11.7'de.
 
 Tasarım kararları:
 
@@ -266,10 +269,17 @@ $$\mathcal X_0 = \hat x,\qquad \mathcal X_{\pm i} = \hat x \pm \left(\sqrt{(n+\l
   - Açılar gibi manifold üzerindeki değişkenlerde dikkatli ortalama alınması gerekir.
   - Dağılım tek tepeli olmak zorunda; çok tepeli belirsizliği yine temsil edemez.
 
-**Bizim durumumuzda.** Yönelim belirsizliği küçük kaldığı sürece (baseline'da 3σ birkaç derece) EKF'nin
-doğrusallaştırma hatası ihmal edilebilir. Asıl tutarsızlık kaynaklarımız doğrusallaştırma değil,
-modelleme hatalarıydı (§12). UKF'nin fark yaratacağı durum, uzun sensör kesintisi sonrasında
-yönelim belirsizliğinin onlarca dereceye çıkmasıdır. Bu karşılaştırma açık konulardandır (§13).
+**Bizim uygulamamız** (`src/gdslam/filters.py`, `PoseUKF`). EKF ile aynı durumu, gürültü
+modelini ve güncelleme mantığını kullanır; yalnızca doğrusal olmayan fonksiyonların nasıl
+taşındığı farklıdır. Her güncelleme "yenilik → kazanç" diye iki adıma ayrıldı. EKF yeniliği
+Jacobian'la, UKF sigma noktalarıyla hesaplıyor; kazanç adımı ortak. Simetrik $2n$ noktalık
+küme kullanıldı ($\alpha = 1$, $\kappa = 0$; bütün ağırlıklar $1/2n$, pozitif). Açılar
+dairesel ortalamayla birleştiriliyor. Doğrusal bir ölçümde UKF'nin EKF ile birebir aynı sonucu
+verdiği test ediliyor.
+
+**Sonuç** (§11.8): Nominal koşulda UKF ile EKF ayırt edilemiyor. Yönelim belirsizliği küçük
+olduğu için doğrusallaştırma hatası ihmal edilebilir. Beklentinin aksine, uzun LiDAR
+kesintisinden sonra UKF daha kötü çıktı.
 
 ---
 
@@ -298,17 +308,32 @@ eşiğin altına düştüğünde yapılır.
 
 **Sınırlar:**
 
-- **Boyut laneti:** Gereken parçacık sayısı durum boyutuyla üstel büyür. 11 boyutlu durumumuz
+- **Boyut laneti:** Gereken parçacık sayısı durum boyutuyla üstel büyür. 14 boyutlu durumumuz
   (bias ve hızlar dahil) için saf PF verimsizdir.
 - **Parçacık tükenmesi:** Yeniden örnekleme çeşitliliği azaltır. Tekrarlı ortamda doğru
   hipotez erken elenebilir.
 - **Kesin ölçümlerde dejenerasyon:** Olabilirlik çok dar olduğunda birkaç parçacık hariç
   hepsi sıfır ağırlık alır.
 
-**Değerlendirme.** Projemizdeki problem haritasız (SLAM) ve başlangıç pozu biliniyor. Bu yüzden
-çok tepeli belirsizlik yalnızca loop closure aşamasında, yani yanlış eşleşmede ortaya çıkıyor.
-Bunu PF yerine arka uçta robust kernel ile ele aldık (§8.3). PF, aynı ortamda haritası verilmiş
-global konumlandırma için doğal seçim olurdu.
+**Bizim uygulamamız** (`src/gdslam/filters.py`, `PosePF`). Düzenlenmiş (*regularised*) bir
+bootstrap PF (Gordon vd., 1993; Musso vd., 2001); 2000 parçacık.
+
+- Her parçacık poz, gyro bias'ı, iki teker ölçeği ve keyframe pozunun bir kopyasını
+  (parçacık başına "klon") taşır.
+- Teker ileri hızı, gyro dönüş hızını verir. Tekerin dönüş hızıyla gyro'nunki arasındaki
+  uyum parçacıkları ağırlıklandırır; bias ve ölçekler böylece EKF'deki gibi gözlemlenebilir
+  olur.
+- ICP ölçümü her parçacığın klonundan pozuna göreli pozla karşılaştırılır.
+- ICP mm hassasiyetinde olduğu için olabilirlik, bulutun kovaryansıyla orantılı bir çekirdekle
+  yumuşatılır (Silverman bant genişliği). Aksi halde tüm ağırlık tek parçacığa gider.
+- Yeniden örneklemeden sonra eklenen titreşim, Liu ve West (2001) büzmesiyle yapılır. İlk
+  denemede bu büzme yoktu: her yeniden örnekleme bulutu $(1 + h^2)$ kat büyüttü ve koridorda
+  hiçbir ölçümün kısıtlamadığı ölçek parametreleri 1.0'dan 25'e ıraksadı.
+
+**Sonuç** (§11.8): PF hem daha az doğru hem aşırı güvenli. Projemizdeki problem haritasız
+(SLAM) ve başlangıç pozu biliniyor. Çok tepeli belirsizlik yalnızca loop closure aşamasında,
+yani yanlış eşleşmede ortaya çıkıyor; bunu PF yerine arka uçta robust kernel ile ele aldık
+(§8.3). PF, aynı ortamda haritası verilmiş global konumlandırma için doğal seçim olurdu.
 
 ---
 
@@ -398,8 +423,8 @@ hatasını ve nokta korelasyonlarını yok sayar. Biz şunları yaptık:
   filtreye hiçbir şey söylemez. İyimserliğin asıl kaynağı bu yöndü.
 - Varyansa küçük bir alt sınır koyduk (1 mm, 0.01°).
 - İlk sürümde kovaryansı 10 kat şişiriyorduk. Dejenere yön çıkarılıp teker kalibrasyonu
-  kestirilince şişirmeye gerek kalmadı; Monte Carlo testinde çarpan 1 iken filtre zaten
-  temkinli (§11.6).
+  kestirilince şişirmeye gerek kalmadı; çarpan 1 iken filtre temkinliydi (§11.6). Kalan
+  temkinliliğin kaynağı ölçümler arası korelasyondu (§11.7).
 - **Her keyframe'e yalnızca bir ICP ölçümü** uyguladık. Aynı keyframe'e her taramada eşleştirme
   yapmak aynı bilgiyi defalarca saymak demekti (§12, madde 2).
 
@@ -522,8 +547,8 @@ Bunlara alternatif olarak max-mixtures (Olson ve Agarwal, 2013) yaklaşımı da 
 **Bizim sonuçlarımız** (`aliasing` senaryosu):
 
 - Görünüş tabanlı loop closure 28 eşleşme kabul etti; 18'i yanlış.
-- Robust kernel olmadan smoothed ATE **56.1 m**.
-- Cauchy ($c = 5$) ile **0.08 m**, yani hiç yanlış eşleşme yokmuş gibi. Yanlış kenarların son
+- Robust kernel olmadan smoothed ATE **56.4 m**.
+- Cauchy ($c = 5$) ile **0.10 m**, yani neredeyse hiç yanlış eşleşme yokmuş gibi. Yanlış kenarların son
   ağırlığı $10^{-6}$ mertebesine indi; doğru kenarlarınki 0.98.
 
 ![Aliasing: robust kernel olmadan yanlış loop closure'lar haritayı bozuyor](../results/aliasing/trajectories.png)
@@ -556,15 +581,15 @@ keyframe'ler üzerinde smoothing yapan bir arka uç. Bizim mimarimiz de bu.
 
 | | Sadece filtre | SLAM (smoothed, loop closure'lı) | SLAM (smoothed, loop closure'sız) |
 |---|---|---|---|
-| ATE [m] | 1.11 | **0.11** | 1.63 |
-| Harita precision | 0.70 | **1.00** | 0.74 |
+| ATE [m] | 1.13 | **0.11** | 1.70 |
+| Harita precision | 0.69 | **1.00** | 0.73 |
 
 - Loop closure'sız smoothing, filtreden daha iyi değil. Yeni bilgi olmadan geçmişi yeniden
   düzenlemek drift'i ortadan kaldırmıyor.
 - Farkı yaratan, smoothing'in loop closure bilgisini **tüm yörüngeye** dağıtabilmesi.
-- Online SLAM tahmini (1.08 m), smoothed olandan (0.11 m) kötü. Robot loop closure anında
+- Online SLAM tahmini (1.10 m), smoothed olandan (0.11 m) kötü. Robot loop closure anında
   düzeltilene kadar drift ediyor; geçmiş keyframe'ler ise sonradan düzeltiliyor.
-- Kesintisiz `baseline`'da fark küçük: filtre 0.09 m, smoothed 0.08 m. Kalibre edilmiş teker
+- Kesintisiz `baseline`'da fark yok: filtre 0.08 m, smoothed 0.08 m. Kalibre edilmiş teker
   ve dejenerasyona duyarlı ICP ile simülasyondaki drift yalnızca %0.1. Bu simülasyonun
   idealliğidir: kusursuz duvarlar, Gauss gürültüsü, hareket bozulması yok. Gerçek LiDAR
   odometrisinde %0.5–1 drift tipiktir ve loop closure'ın değeri orada `sensor_loss`'takine
@@ -614,9 +639,9 @@ birbirine benziyor" der. "Bunlar aynı yer" demez.
 | Senaryo | Kabul edilen | Yanlış | Smoothed ATE |
 |---|---|---|---|
 | `baseline` (geometrik + kapı + Cauchy) | 26 | 1 | 0.08 m |
-| `aliasing` (görünüş, kapısız, kernel yok) | 28 | 18 | 56.1 m |
-| `aliasing_robust` (aynı + Cauchy) | 28 | 18 | 0.08 m |
-| Gazebo `baseline` (ilk sürüm kestirici) | 24 | 0 | 0.03 m |
+| `aliasing` (görünüş, kapısız, kernel yok) | 28 | 18 | 56.4 m |
+| `aliasing_robust` (aynı + Cauchy) | 28 | 18 | 0.10 m |
+| Gazebo `baseline` | 22 | 0 | 0.04 m |
 
 ---
 
@@ -671,13 +696,16 @@ Occupancy grid haritası (log-odds, Elfes, 1989) iki referansla karşılaştır�
 
 ### 11.4 Sonuçlar
 
-Tek koşu (seed 1), son kestirici (teker ölçeği durumda):
+Tek koşu (seed 1), son kestirici:
 
 | Senaryo | Sadece filtre ATE | SLAM smoothed ATE | Filtre NEES ort. | Bantta % | Yorum |
 |---|---|---|---|---|---|
-| `baseline` | 0.09 m | 0.08 m | 0.37 | 48 | Temkinli (NEES bandın altında, §11.6) |
-| `sensor_loss` | 1.11 m | 0.11 m | 0.83 | 65 | Kesintide temkinli kalıyor |
-| `degraded` | 1.16 m | 4.48 m | 16.4 | 36 | Kayma ve tozda aşırı güven |
+| `baseline` | 0.08 m | 0.08 m | 0.93 | 78 | Hafif temkinli (§11.7) |
+| `sensor_loss` | 1.13 m | 0.11 m | 1.28 | 85 | Kesintide de tutarlı |
+| `degraded` | 1.11 m | 4.45 m | 23.3 | 38 | Kayma ve tozda aşırı güven |
+| Gazebo `baseline` | 0.30 m | 0.04 m | 2.9 | 78 | Tutarlı |
+| Gazebo `sensor_loss` | 0.68 m | 0.05 m | 5.1 | 90 | |
+| Gazebo `degraded` | 3.00 m | 2.31 m | 62.0 | 33 | |
 
 İlk sürüm kestiricinin (ölçek kestirimi yok) sonuçları karşılaştırma için:
 
@@ -688,15 +716,14 @@ Tek koşu (seed 1), son kestirici (teker ölçeği durumda):
 | `degraded` | 5.50 m | 0.79 m | 15.2 | 40 |
 | Gazebo `baseline` | 4.21 m | 0.03 m | 7.0 | 67 |
 
-Gazebo koşuları ilk sürümle yapıldı; son kestiriciyle yeniden koşulmadı.
 
 İki yan not:
 
 - Smoothed NEES'in **ortalaması** birkaç uç değer yüzünden yanıltıcı olabilir. Baseline'da
-  ortalama 15.5 iken noktaların %99'u bant içinde. Bu yüzden bantta kalma oranı ve medyan
+  ortalama 16.3 iken noktaların %96'sı bant içinde. Bu yüzden bantta kalma oranı ve medyan
   birlikte raporlanmalı.
-- Doğruluk ile tutarlılık bağımsızdır. Gazebo baseline'ı Python'dan daha doğru (0.03 m) ama
-  filtre daha az tutarlı (%67).
+- Doğruluk ile tutarlılık bağımsızdır. Gazebo `sensor_loss`'ta filtre Python'dakinden daha
+  doğru (0.68'e karşı 1.13 m) ama daha az tutarlı (NEES 5.1'e karşı 1.3).
 
 ### 11.5 Monte Carlo testi: tek koşu neyi gizliyor?
 
@@ -782,14 +809,100 @@ içine yakınsadığını da kontrol ediyor.
    ve süreç gürültüsü sıfırlansa bile bu değişmedi; yani sebep ayar değil yapı. Olası sebep
    ardışık ICP ölçümlerinin korelasyonu: keyframe $k$'nın tarama gürültüsü $(k-1, k)$ ve
    $(k, k+1)$ eşleşmelerine ters işaretle girer. Toplamda bu hatalar birbirini götürür
-   (*telescoping*), oysa filtre onları bağımsız sayıp varyanslarını toplar.
+   (*telescoping*), oysa filtre onları bağımsız sayıp varyanslarını toplar. Bu hipotez
+   §11.7'de doğrulandı ve giderildi.
 4. **Temkinli olmak, aşırı güvenli olmaktan daha az tehlikeli.** Kapı ve robust kernel'ler
-   doğru ölçümleri reddetmez, sadece biraz daha az bilgi çıkarılır. Yine de ANEES testi
-   geçmiyor; bu açık bir konu (§13).
+   doğru ölçümleri reddetmez, sadece biraz daha az bilgi çıkarılır.
 5. **`degraded` hâlâ aşırı güvenli.** Teker kayması ve toz modelde yok; bunlar kalibrasyonla
    değil, ancak ölçüm reddi ya da kayma tespitiyle çözülebilir. Tekerlere $\chi^2$ kapısı
    koymayı denedik: kayma anında doğru teker ölçümlerini de reddetti, ATE 1.1 → 4.4 m'ye
    kötüleşti.
+
+### 11.7 Korelasyonlu ölçümler: temkinliliğin kaynağı
+
+Hipotezi test etmek için her ICP ölçümünün *gerçek* hatası, ground truth keyframe pozlarıyla
+hesaplandı (3 seed, ~490 eşleşme/koşu):
+
+- **Tek tek ölçümler tutarlı.** Eşleşme başına NEES ortalaması 2.73 (beklenen 3). ICP
+  kovaryansı doğru.
+- **Ardışık ölçümler korelasyonlu.** Dejenere olmayan eşleşmelerde hata korelasyonu bir adım
+  arayla x, y, θ için −0.36 / −0.38 / −0.37; iki adım arayla ~0 (−0.10…+0.08).
+
+Bu tam olarak bir MA(1) süreci:
+
+$$e_k = w_k + \vartheta\, w_{k-1}, \qquad \rho_1 = \frac{\vartheta}{1 + \vartheta^2} = -0.38
+\quad\Rightarrow\quad \vartheta = -0.46$$
+
+Fiziksel anlamı: keyframe $k$'nın taraması bir eşleşmede kaynak, bir sonrakinde hedef. Gürültüsü
+iki ölçüme ters işaretle girer ve toplamda birbirini götürür. Bağımsız saydığımızda filtre bu
+hataların varyansını toplar; oysa toplamın gerçek varyansı $(1 + 2\rho_1) \approx 0.24$ kat
+daha küçüktür.
+
+**Çözüm: renkli ölçüm gürültüsünü durumda tutmak** (Bryson ve Henrikson, 1968). Önceki ölçümün
+gürültüsü $w_{k-1}$ durumda tutulur ($n$). Her ICP güncellemesinde:
+
+1. Durum yeni gürültü $w_k \sim \mathcal N(0, R_w)$ ile genişletilir,
+   $R_w = R / (1 + \vartheta^2)$. Böylece $e_k$'nın marjinal varyansı yine $R$ olur.
+2. Ölçüm modeli $z = h(x) + \vartheta\, n + w_k$ olur.
+3. Güncellemeden sonra $w_k$, $n$'nin yerine geçer; eski $n$ marjinalleştirilir.
+
+Bir eşleşme yapılamaz ya da reddedilirse $n$ sıfırlanır (ilişkilendirilecek bir önceki ölçüm
+yok). ICP kovaryansının dejenere yönden gelen kısmı tarama gürültüsü değildir, bu yüzden
+bağımsız kabul edilir.
+
+| Deney (20 koşu) | Tek koşu NEES bantta | ANEES ort. | Bantta | Üstünde | Altında | Filtre ATE |
+|---|---|---|---|---|---|---|
+| `baseline`, aynı robot | %97 | 1.98 | %38 | %0 | %62 | 0.14 ± 0.06 m |
+| `baseline`, farklı robotlar | %97 | 1.99 | %37 | %0 | %63 | 0.14 ± 0.06 m |
+| `sensor_loss`, aynı robot | %97 | 1.92 | %33 | %0 | %67 | 0.86 ± 0.49 m |
+| `degraded`, aynı robot | %37 | 53.9 | %9 | %64 | %27 | 2.86 ± 1.76 m |
+
+- ANEES 0.6'dan **1.98'e** çıktı (beklenen 3). Bant alt sınırının (2.02) hemen altında; filtre
+  artık yalnızca hafif temkinli (std'de ~%20).
+- Doğruluk değişmedi; değişen yalnızca filtrenin kendi hatası hakkındaki bilgisi.
+- **`degraded`'da aşırı güven arttı** (ANEES 36 → 54). Korelasyonu modellemek gereksiz
+  varyansı kaldırdı. Modelde olmayan kayma artık hiçbir "emniyet payıyla" örtülmüyor. Doğru
+  bir model, modelin dışındaki hatalara karşı daha savunmasızdır.
+
+### 11.8 EKF, UKF ve PF karşılaştırması
+
+Üç filtre aynı durumu, gürültü modelini ve ölçümleri kullanıyor (`estimator.ekf.filter`).
+Aynı 20 seed, aynı arka uç. Komut: `monte_carlo.py ... --filter ukf|pf`, figür:
+`plot_filters.py`.
+
+| Senaryo | Filtre | ANEES ort. (medyan) | Bantta / üstünde / altında | Filtre ATE | SLAM smoothed ATE | Süre / koşu |
+|---|---|---|---|---|---|---|
+| `baseline` | EKF | 1.98 (1.95) | %38 / %0 / %62 | 0.14 ± 0.06 m | 0.05 ± 0.03 m | 26 s |
+| `baseline` | UKF | 1.98 (1.95) | %37 / %0 / %63 | 0.14 ± 0.06 m | 0.05 ± 0.03 m | 34 s |
+| `baseline` | PF (2000) | 62.9 (23.9) | %8 / %89 / %3 | 0.36 ± 0.23 m | 0.05 ± 0.03 m | 40 s |
+| `sensor_loss` | EKF | 1.92 (1.93) | %33 / %0 / %67 | 0.86 ± 0.49 m | 0.07 ± 0.04 m | 21 s |
+| `sensor_loss` | UKF | 5.21 (2.05) | %23 / %30 / %48 | 1.12 ± 0.74 m | 0.08 ± 0.04 m | 29 s |
+| `sensor_loss` | PF (2000) | 38.2 (28.4) | %8 / %89 / %3 | 1.35 ± 0.59 m | 0.20 ± 0.16 m | 34 s |
+
+![EKF, UKF ve PF: sensor_loss'ta tutarlılık (solda) ve doğruluk (sağda)](../results/monte_carlo/filters_sensor_loss.png)
+
+**Yorum:**
+
+1. **Nominal koşulda UKF = EKF.** Ölçüm ve hareket modelleri ilgili belirsizlik ölçeğinde
+   neredeyse doğrusal. UKF %30 daha yavaş, karşılığında hiçbir şey vermiyor.
+2. **Uzun kesintiden sonra UKF daha kötü** (beklentinin tersine). ANEES, LiDAR'ın döndüğü
+   t = 290 s'de bandın üstüne sıçrıyor. Olası sebep sigma noktalarının yayılımı: 17 boyutlu
+   artırılmış durumda simetrik küme noktaları $\pm\sqrt{17}\,\sigma \approx \pm 4\sigma$'ya
+   koyar. Yönelim belirsizliği büyüyünce bu noktalar dağılımın kuyruklarını, dördüncü
+   momentini yanlış temsil edecek kadar uzaktan örnekler. Daha küçük $\alpha$'lı ölçekli UT
+   (Wan ve van der Merwe, 2000) bunu azaltabilir. Ders: UKF'nin "daha tutarlı" olduğu genel
+   kabulü, parametre seçimine bağlıdır.
+3. **PF hem daha az doğru hem aşırı güvenli.**
+   - ICP olabilirliği bulutun genişliğinden çok dar. Çekirdek yumuşatması ağırlık çöküşünü
+     önlüyor ama tahmini bulanıklaştırıyor; filtre ATE'si EKF'nin 2.5 katı.
+   - Her yeniden örnekleme çeşitliliği azaltıyor; bulut gerçek belirsizlikten dar kalıyor.
+   - Gyro bias sıçramasında (t = 150 s) bias parçacıkları yeni değeri kapsamıyor; ANEES
+     sıçrıyor ve bir daha toparlanamıyor.
+   - Teorinin öngördüğü gibi (§5): ~11 boyutlu, tek tepeli ve sürekli bir durum için
+     Kalman ailesi hem daha doğru hem daha ucuz.
+4. **Arka uç farkı kapatıyor.** Smoothed ATE üç filtrede de neredeyse aynı. Pose graph, ön ucun
+   tutarsızlığını büyük ölçüde telafi ediyor; yalnızca PF'nin kesinti sonrası zayıf ön ucu
+   (0.20 m) fark ediliyor.
 
 ---
 
@@ -868,6 +981,14 @@ ortaya çıktı. 12. madde Monte Carlo testiyle bulundu.
       gerektirir.
     - Uygulanan çözüm: Teker ölçek faktörlerini durum olarak kestirmek. Filtre ATE'si 3.15'ten
       0.14 m'ye indi ve aşırı güven kayboldu (§11.6).
+13. **Ölçümler tek tek tutarlı, toplamda değil.**
+    - Belirti: Ölçekler kestirilince filtre ~5 kat temkinli çıktı. Ek varyansları ve süreç
+      gürültüsünü sıfırlamak bunu değiştirmedi.
+    - Teşhis: Her ICP ölçümü tek başına tutarlıydı (NEES 2.7). Ama ardışık ölçümlerin
+      hataları −0.38 korelasyonluydu.
+    - Ders: Madde 2'nin ayna görüntüsü. Bağımsız sayılan korelasyonlu ölçümler, korelasyon
+      pozitifse aşırı güven, negatifse aşırı temkin üretir.
+    - Çözüm: Önceki ölçümün gürültüsünü durumda tutmak (§11.7). ANEES 0.6 → 2.0.
 
 **Ortak tema.** Maddelerin çoğu "gürültü" değil, *modelin dünyaya uymaması*dır: yanlış zaman,
 yanlış bağımsızlık varsayımı, modellenmemiş bias, yanlış eşleşme. Bunların hepsini ortaya
@@ -882,13 +1003,12 @@ yanlış bağımsızlık varsayımı, modellenmemiş bias, yanlış eşleşme. B
 
 Gözlenenler:
 
-- LiDAR kesintisinde yalnızca teker ve gyro kalıyor. Hata 60 saniyede ~2 m'den ~14 m'ye
-  çıkıyor (Gazebo koşusu).
+- LiDAR kesintisinde yalnızca teker ve gyro kalıyor. Hata büyüyor: Python koşusunda filtre
+  ATE'si kesintisiz baseline'da 0.08, burada 1.13 m.
 - Filtrenin belirsizliği de büyüyor, ama gerçek hata kadar değil; NEES bandın üstüne çıkıyor.
 - LiDAR döndüğünde NIS tabanlı adaptasyon bias'ı yeniden yakınsatıyor. Python koşusunda
   koşu sonu kestirimi 0.0283, gerçek değer 0.0281 rad/s.
-- Python koşusunda loop closure'lar haritayı tamamen onarıyor (precision 0.70 → 1.00).
-  Gazebo koşusunda (ilk sürüm kestirici) yalnızca kısmen.
+- Loop closure'lar haritayı tamamen onarıyor (precision 0.69 → 1.00); Gazebo'da da 1.00.
 
 ![Kısmi sensör kaybı: durum şeridi kesintileri, NEES ise tutarlılığın nerede bozulduğunu gösteriyor](../results/sensor_loss/errors.png)
 
@@ -902,7 +1022,9 @@ Gözlenenler:
   bile mutlak pozu gözlemleyemez ve hata sınırsız büyür: teker odometrisi 63 m,
   robot_localization 30 m.
 - **Kalibrasyonu kestirmek en büyük kazancı verdi.** Teker ölçek faktörleri duruma eklenince
-  scan matching'li filtrenin drift'i 3.2 m'den 0.14 m'ye indi (20 koşu).
+  scan matching'li filtrenin drift'i 3.2 m'den 0.14 m'ye indi (20 koşu). Gazebo'da modelde
+  kalibrasyon hatası olmamasına rağmen filtre etkin yarıçapları %0.2–0.3 farklı kestirdi ve
+  filtre ATE'si 4.2'den 0.30 m'ye indi.
 - Loop closure ve smoothing drift'i sınırlar. 60 s'lik LiDAR kesintisinden sonra smoothed ATE
   0.08 ± 0.04 m (20 koşu); loop closure'sız 1.6 m.
 - Sistemin değeri yalnızca doğruluğunda değil, **kendi belirsizliğini doğru bilmesinde**dir.
@@ -910,20 +1032,22 @@ Gözlenenler:
   Monte Carlo testi bunun tek koşuyla ölçülemeyeceğini gösterdi: tek koşuda tutarlı görünen
   ilk sürüm filtre, 20 koşunun ortalamasında rota sonunda ~3 kat aşırı güvenliydi (§11.5).
   Sebep kestirilmeyen bir sistematik hataydı; düzeltilince filtre temkinli tarafa geçti
-  (§11.6).
-- Hazır `slam_toolbox` online doğrulukta bizi geçiyor (0.66'ya karşı 2.19 m), ama bir
-  belirsizlik tahmini vermediği için tutarlılığı ölçülemiyor.
+  (§11.6). Bunun sebebi de ölçümler arası korelasyondu; modellenince ANEES 2.0'a geldi (§11.7).
+- **Yöntem seçimi, modelden daha az önemli.** Aynı modelle EKF ve UKF nominal koşulda aynı
+  sonucu verdi; PF daha kötüydü (§11.8). Doğruluğu ve tutarlılığı asıl değiştiren
+  kalibrasyon ve korelasyon modellemesiydi.
+- Son sürümde online tahminimiz hazır `slam_toolbox`'tan daha iyi (0.17'ye karşı 0.57 m;
+  ilk sürümde 2.19'a karşı 0.66 m). slam_toolbox bir belirsizlik tahmini vermediği için
+  tutarlılığı ölçülemiyor.
 
 **Açık konular:**
 
-1. **UKF ve PF karşılaştırması:** Aynı ölçümlerle özellikle uzun kesinti sonrası (büyük yönelim
-   belirsizliği) EKF ile UKF'yi, global konumlandırma senaryosunda da PF'yi kıyaslamak.
-2. **Kalan temkinliliği gidermek:** Filtre belirsizliğini ~5 kat büyük gösteriyor (§11.6).
-   Ardışık ICP ölçümlerinin korelasyonu modellenmeli: aynı taramayı paylaşan eşleşmeleri
-   ortak kovaryansla birlikte işlemek ya da tarama gürültüsünü duruma almak. Gazebo
-   koşuları da son kestiriciyle tekrarlanmalı.
-3. **Scan-to-map eşleştirme:** `slam_toolbox`'ın online üstünlüğünün kaynağı. Ön uca yerel
-   alt harita eklemek.
+1. **UKF'nin kesinti sonrası tutarsızlığı:** Ölçekli UT ($\alpha < 1$) ya da yalnızca
+   doğrusal olmayan alt durum üzerinde sigma noktaları ile tekrar denemek (§11.8).
+2. **PF'yi doğru probleme uygulamak:** Haritası verilmiş global konumlandırma ve kaçırılmış
+   robot senaryosu; özdeş raf sıraları burada gerçekten çok tepeli bir dağılım üretir.
+3. **Scan-to-map eşleştirme:** Ön uca yerel alt harita eklemek. Ardışık ölçüm korelasyonunu da
+   doğal olarak azaltır.
 4. **FEJ / gözlemlenebilirlik kısıtlı EKF:** Kesinti sonrası aşırı güvenin bir kısmı
    doğrusallaştırma kaynaklı olabilir.
 5. **Kayma tespiti:** `degraded`'daki aşırı güvenin kaynağı. Teker ile gyro/ICP arasındaki
@@ -944,6 +1068,8 @@ Gözlenenler:
   matching. *IEEE/RSJ IROS*.
 - Borenstein, J., Feng, L. (1996). Measurement and correction of systematic odometry errors in
   mobile robots. *IEEE Transactions on Robotics and Automation*, 12(6).
+- Bryson, A. E., Henrikson, L. J. (1968). Estimation using sampled data containing sequentially
+  correlated noise. *Journal of Spacecraft and Rockets*, 5(6).
 - Cadena, C. vd. (2016). Past, present, and future of simultaneous localization and mapping:
   Toward the robust-perception age. *IEEE Transactions on Robotics*, 32(6).
 - Censi, A. (2007). An accurate closed-form estimate of ICP's covariance. *IEEE ICRA*.
@@ -957,10 +1083,12 @@ Gözlenenler:
 - Engel, J., Koltun, V., Cremers, D. (2018). Direct sparse odometry. *IEEE TPAMI*, 40(3).
 - Forster, C., Carlone, L., Dellaert, F., Scaramuzza, D. (2017). On-manifold preintegration for
   real-time visual-inertial odometry. *IEEE Transactions on Robotics*, 33(1).
-- Gálvez-López, D., Tardós, J. D. (2012). Bags of binary words for fast place recognition in image
-  sequences. *IEEE Transactions on Robotics*, 28(5).
+- Gordon, N. J., Salmond, D. J., Smith, A. F. M. (1993). Novel approach to nonlinear/non-Gaussian
+  Bayesian state estimation. *IEE Proceedings F*, 140(2).
 - Grisetti, G., Kümmerle, R., Stachniss, C., Burgard, W. (2010). A tutorial on graph-based SLAM.
   *IEEE Intelligent Transportation Systems Magazine*, 2(4).
+- Gálvez-López, D., Tardós, J. D. (2012). Bags of binary words for fast place recognition in image
+  sequences. *IEEE Transactions on Robotics*, 28(5).
 - Huang, G. P., Mourikis, A. I., Roumeliotis, S. I. (2010). Observability-based rules for designing
   consistent EKF SLAM estimators. *International Journal of Robotics Research*, 29(5).
 - Julier, S. J., Uhlmann, J. K. (2004). Unscented filtering and nonlinear estimation.
@@ -971,6 +1099,8 @@ Gözlenenler:
   3D point cloud map. *IEEE/RSJ IROS*.
 - Kümmerle, R., Grisetti, G., Strasdat, H., Konolige, K., Burgard, W. (2011). g2o: A general
   framework for graph optimization. *IEEE ICRA*.
+- Liu, J., West, M. (2001). Combined parameter and state estimation in simulation-based
+  filtering. *Sequential Monte Carlo Methods in Practice*, Springer.
 - Lu, F., Milios, E. (1997). Globally consistent range scan alignment for environment mapping.
   *Autonomous Robots*, 4.
 - Macenski, S., Jambrecic, I. (2021). SLAM Toolbox: SLAM for the dynamic world. *Journal of Open
@@ -983,6 +1113,8 @@ Gözlenenler:
   vision-aided inertial navigation. *IEEE ICRA*.
 - Mur-Artal, R., Montiel, J. M. M., Tardós, J. D. (2015). ORB-SLAM: A versatile and accurate
   monocular SLAM system. *IEEE Transactions on Robotics*, 31(5).
+- Musso, C., Oudjane, N., Le Gland, F. (2001). Improving regularised particle filters.
+  *Sequential Monte Carlo Methods in Practice*, Springer.
 - Nistér, D., Naroditsky, O., Bergen, J. (2004). Visual odometry. *IEEE CVPR*.
 - Olson, E., Agarwal, P. (2013). Inference on networks of mixtures for robust robot mapping.
   *IJRR*, 32(7).
@@ -994,6 +1126,8 @@ Gözlenenler:
 - Sünderhauf, N., Protzel, P. (2012). Switchable constraints for robust pose graph SLAM.
   *IEEE/RSJ IROS*.
 - Thrun, S., Burgard, W., Fox, D. (2005). *Probabilistic Robotics*. MIT Press.
+- Wan, E. A., van der Merwe, R. (2000). The unscented Kalman filter for nonlinear estimation.
+  *IEEE Adaptive Systems for Signal Processing, Communications, and Control Symposium*.
 - Woodman, O. J. (2007). *An introduction to inertial navigation*. Technical Report
   UCAM-CL-TR-696, University of Cambridge.
 - Zhang, J., Kaess, M., Singh, S. (2016). On degeneracy of optimization-based state estimation
