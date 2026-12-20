@@ -5,6 +5,8 @@
 > **Teorik rapor:** [docs/teorik_rapor.md](docs/teorik_rapor.md). Bayes filtresi, EKF/UKF/PF,
 > factor graph, VO/LiDAR odometrisi, loop closure, gözlemlenebilirlik, filtering ve
 > smoothing, tutarlılık metrikleri ve füzyonun neden başarısız olduğu.
+>
+> **Sunum:** 10 dakikalık proje sunumu (bağlantı grup içinde paylaşılır).
 
 ### Grup üyeleri
 
@@ -17,14 +19,67 @@
 | Ali İhsan Dağaşan | 032390077 |
 | Yusuf Mehmet Can Karataş | 60580106882 |
 
-Bir mobil robot, GNSS sinyali olmayan bir endüstriyel yapıda uzun süre gezinir. Teker
-odometrisi, gyro ve 2D LiDAR farklı türde hatalar üretir. Bu projede şunları geliştiriyoruz:
+## Proje amacı ve problem tanımı
 
-- bu sensörleri birleştiren bir **state estimation** sistemi,
-- drifti **loop closure** ile düzelten bir **pose-graph SLAM** arka ucu.
+### Problem tanımı
 
-Sistemi drift, yanlış data association (tekrarlı koridorlar), kısmi sensör kaybı ve
-belirsizlik tutarlılığı (NEES) açısından inceliyoruz.
+Bir mobil robot, GNSS sinyali olmayan bir endüstriyel yapıda uzun süre gezinir ve daha önce
+görmediği koridorlara ulaşır. Sensörleri farklı türde hatalar üretir:
+
+- **Teker odometrisi:** yarıçap hatası (sistematik) ve kayma.
+- **Gyro:** gürültü ve zamanla değişen bias; yönelim hatası birikir.
+- **2D LiDAR:** menzil gürültüsü, toz, uzun koridorda boyuna yönde bilgi eksikliği.
+
+Tek bir kaynakla yapılan konumlandırma zamanla bozulur. Bunun üstüne dört zorluk gelir:
+
+1. **Drift:** GNSS olmadan mutlak konum gözlenemez; hata sınırsız büyür.
+2. **Tekrarlı yapı:** 18 özdeş raf bloğu yanlış data association riski yaratır.
+3. **Kısmi sensör kaybı:** LiDAR kesintisi veya gyro arızasında kalan kaynakların önemi değişir.
+4. **Belirsizlik tutarlılığı:** Kestiricinin bildirdiği belirsizlik gerçek konum hatasıyla
+   uyuşmalıdır.
+
+### Amaç
+
+- Teker, gyro ve 2D LiDAR'ı birleştiren bütünleşik bir **state estimation** sistemi (ön uç
+  filtre) geliştirmek.
+- Drift'i **loop closure** ile düzelten bir **pose-graph SLAM** arka ucu ve çevrenin
+  occupancy grid haritasını oluşturmak.
+- Sistemi yanlış eşleşmelere ve geçici sensör kaybına dayanıklı hale getirmek.
+- Belirsizlik tahmini ile gerçek hata arasındaki ilişkiyi NEES ve Monte Carlo ANEES ile
+  ölçmek.
+- Simülasyonda gerçek ve tahmini konumun farkını, haritanın zaman içinde oluşumunu, tekrar
+  ziyaretlerdeki düzeltmeleri ve sensör kaybından sonraki davranışı izlenebilir kılmak.
+
+**Değerlendirme ölçütleri:** ATE ve RPE (doğruluk), NEES ve ANEES'in %95 bandında kalma oranı
+(tutarlılık), occupancy grid precision ve recall (harita), hazır ROS 2 yöntemleriyle
+karşılaştırma.
+
+## Kapsam ve iş paketleri
+
+### Kapsam
+
+| Kapsamda | Kapsam dışında |
+|---|---|
+| Düzlemde (2D) hareket eden diferansiyel sürüşlü robot | 3D hareket ve 3D LiDAR |
+| Teker enkoderi, gyro ve 2D LiDAR | Kamera ve görsel odometri (raporda teorik olarak ele alındı) |
+| Statik endüstriyel ortam: hol, özdeş raflar, koridor | Hareketli engeller ve insanlar |
+| Python 2D simülatörü ve ROS 2 Humble + Gazebo Classic 11 | Gerçek robot donanımı |
+| EKF (ana kestirici); UKF ve PF karşılaştırma için | Haritasız global konumlandırma ("kaçırılmış robot") |
+| 6 senaryo: nominal, loop closure'sız, sensör kaybı, bozulma, aliasing, robust aliasing | |
+
+### İş paketleri
+
+| İP | İçerik | Çıktı | Durum |
+|---|---|---|---|
+| İP1 · Gereksinim analizi ve literatür | Kayıt formu, Konu 14 isterleri, kaynak taraması | [references/kaynakca.md](references/kaynakca.md) | Tamamlandı |
+| İP2 · Simülasyon ortamı | Dünya, robot, sensör modelleri, arıza enjeksiyonu | `src/gdsim/`, [assets/dunya.png](assets/dunya.png) | Tamamlandı |
+| İP3 · Kestirim çekirdeği | EKF, ICP, pose graph, loop closure, occupancy grid | `src/gdslam/` | Tamamlandı |
+| İP4 · Senaryolar ve değerlendirme | 6 senaryo; ATE, RPE, NEES ve harita metrikleri | `simulation/scenarios/`, `results/<senaryo>/` | Tamamlandı |
+| İP5 · ROS 2 / Gazebo | Düğümler, robot modeli, dünya; robot_localization ve slam_toolbox ile karşılaştırma | `simulation/ros2_ws/`, `results/gazebo_*/` | Tamamlandı |
+| İP6 · Tutarlılık analizi | Monte Carlo ANEES, teker ölçeği kestirimi, korelasyonlu ICP gürültüsü | `simulation/monte_carlo.py`, `results/monte_carlo/` | Tamamlandı |
+| İP7 · Yöntem karşılaştırması | EKF, UKF ve PF, 20 koşu | `src/gdslam/filters.py`, `results/monte_carlo/filters_*.png` | Tamamlandı |
+| İP8 · Teorik rapor | 14 bölüm, 43 kaynak | [docs/teorik_rapor.md](docs/teorik_rapor.md) | Tamamlandı |
+| İP9 · Teslim ve sunum | README, sunum, CV'ler, GitHub | README, `cv/` | Devam ediyor |
 
 ## Hibrit simülasyon yaklaşımı
 
@@ -34,6 +89,8 @@ belirsizlik tutarlılığı (NEES) açısından inceliyoruz.
 | Gerçekçi demo | ROS 2 Humble + Gazebo (WSL2 Ubuntu 22.04) | Aynı dünya ve kestirim çekirdeği ROS 2 düğümü olarak. `robot_localization` / `slam_toolbox` ile karşılaştırma. |
 
 ## Sistem mimarisi
+
+![Sistem mimarisi](assets/mimari.svg)
 
 ```
  simülatör (gdsim)                         kestirim (gdslam) – ground truth'u görmez
@@ -69,11 +126,38 @@ belirsizlik tutarlılığı (NEES) açısından inceliyoruz.
   - `appearance`: menzil histogramı; aliasing'e açık.
 - **Değerlendirme (`metrics.py`).** ATE, RPE, NEES/χ² bandı, harita precision/recall.
 
+## Yöntem seçimi ve alternatifler
+
+Her karar ya bir deneyle ya da raporda bir argümanla destekleniyor.
+
+| Karar | Seçilen | Alternatifler | Gerekçe |
+|---|---|---|---|
+| Ön uç kestirici | EKF | UKF, PF | Üçü de aynı arayüzle yazıldı ve 20 koşuda karşılaştırıldı. EKF en doğru ve en tutarlı sonuç verdi. UKF nominal koşulda EKF ile aynı ama %30 daha yavaş. PF hem daha az doğru hem aşırı güvenli. |
+| Arka uç | Pose graph (keyframe smoothing) | EKF-SLAM, FastSLAM | Smoothing geçmişi yeniden doğrusallaştırır ve loop closure'ı tüm yörüngeye dağıtır. Seyrek yapısı sayesinde ölçeklenir (rapor §9). |
+| Göreli ölçüm füzyonu | Stochastic cloning | Ardışık mutlak poz | Göreli ölçümü çift saymadan, tutarlı biçimde füzyona sokar. |
+| Scan matching | Point-to-line ICP | Point-to-point ICP, NDT, korelatif | Yapısal iç mekânda hızlı yakınsar; kovaryansı Hessian'dan çıkar ve dejenerasyonu gösterir. |
+| Loop closure kararı | Geometrik aday + χ² kapısı + ICP | Görünüş (menzil histogramı) | Özdeş raflarda görünüş tabanlı yöntem 28 eşleşmenin 18'ini yanlış kabul etti (`aliasing`). |
+| Yanlış eşleşmeye karşı | Cauchy kernel | Huber, DCS, switchable constraints | Cauchy 18 yanlış kenarı bastırdı (56 → 0.10 m); DCS doğru kenarları da bastırdı. |
+| Kalibrasyon | Teker ölçekleri durumda | Ek beyaz gürültü | Monte Carlo testi ek gürültünün tutarlı olamayacağını gösterdi; kestirmek doğruluğu ~20 kat artırdı. |
+| Simülasyon | Python 2D + ROS 2/Gazebo | Yalnızca Gazebo | Python: hızlı, deterministik, Monte Carlo için. Gazebo: gerçek fizik ve ROS 2 entegrasyonu. |
+
 ## Dünya
+
+![Simülasyon dünyası](assets/dunya.png)
 
 60×40 m'lik bir hol ve 40 m uzunluğunda özelliksiz bir koridor. Holde **18 birebir aynı raf
 bloğu** var; bu aliasing üretir. Koridor da ICP'yi eksen boyunca dejenere bırakır. Rota
 yaklaşık 490 m uzunluğunda ve aynı yerlerden birçok kez geçer.
+
+## Geliştirme araçları
+
+| Araç | Kullanım |
+|---|---|
+| Python ≥ 3.10 (geliştirmede 3.15; WSL tarafında 3.10) · NumPy · SciPy · Matplotlib · PyYAML | Simülatör, kestirim, deneyler, grafikler |
+| pytest | Birim ve uçtan uca testler (`tests/`) |
+| ROS 2 Humble · Gazebo Classic 11 · RViz2 | Gerçekçi demo (WSL2 Ubuntu 22.04) |
+| `robot_localization`, `slam_toolbox` | Hazır yöntemlerle karşılaştırma |
+| Git / GitHub | Sürüm kontrolü ve teslim |
 
 ## Kurulum ve çalıştırma
 
@@ -318,7 +402,7 @@ degraded'da 7.60 m idi.
 Gazebo deterministik değildir: fizik ve sensör thread'leri yüzünden aynı seed bile koşudan
 koşuya biraz farklı sonuç verir.
 
-### Hazır ROS 2 yöntemleriyle karşılaştırma (`compare:=true`)
+### Hazır ROS 2 yöntemleriyle karşılaştırma
 
 `results/gazebo_baseline_compare/`: aynı Gazebo koşusunda dört kestirici paralel çalıştı.
 Figür: `external.png`. Yeniden çizmek için:
@@ -383,7 +467,7 @@ Hata bütçesi bu yüzden Python'dakinden farklı.
    en güçlü yönün %5'inin altında kalan yön ölçümden tamamen çıkarılıyor
    (`degenerate_ratio`).
 
-Gazebo'ya taşırken çıkanlar:
+Gazebo'ya taşırken çıkanlar (Python simülatöründe bu sorunların hiçbiri yoktu):
 
 7. **LiDAR robotun kendi gövdesini görüyor.** Robot hareket ederken arka sektördeki
    ışınların bir kısmı 0.17–0.41 m'de gövdeye çarpıyordu. Bu noktalar robotla birlikte
@@ -440,6 +524,20 @@ Monte Carlo testiyle çıkan:
       pozitifse aşırı güven (madde 2), negatifse aşırı temkin üretir.
     - Çözüm: Önceki ölçümün gürültüsünü durumda tutmak (MA(1) renkli gürültü). ANEES 0.6 → 2.0.
 
+## Yol haritası
+
+| Aşama | İçerik | Durum |
+|---|---|---|
+| 1. Gereksinim analizi | Kayıt formu, teslim beklentileri | Tamamlandı |
+| 2. Python simülatörü | Dünya, robot, sensörler, arıza enjeksiyonu | Tamamlandı |
+| 3. Kestirim çekirdeği | EKF, ICP, pose graph, loop closure, harita, metrikler | Tamamlandı |
+| 4. Senaryolar | baseline, loop closure'sız, sensör kaybı, bozulma, aliasing | Tamamlandı |
+| 5. ROS 2 / Gazebo | Düğümler, dünya, robot, karşılaştırma | Tamamlandı |
+| 6. Teorik rapor | 14 bölüm, 43 kaynak | Tamamlandı |
+| 7. Tutarlılık | Monte Carlo ANEES, kalibrasyon, korelasyon | Tamamlandı |
+| 8. Yöntem karşılaştırması | EKF / UKF / PF | Tamamlandı |
+| 9. Teslim | Grup bilgileri, CV'ler, GitHub | Tamamlandı |
+
 ## İlerleme günlüğü
 
 | Tarih | Ne yapıldı? | Mevcut durum | Sonraki adım |
@@ -449,15 +547,25 @@ Monte Carlo testiyle çıkan:
 | 2026-12-18 | Teorik rapor `docs/teorik_rapor.md`: Bayes filtresi, EKF / UKF / PF, teker / görsel / LiDAR odometrisi, gözlemlenebilirlik, factor graph, filtering ve smoothing, loop closure, NEES / NIS, füzyonun başarısızlık nedenleri. | Rapor tamamlandı.<br>Açık soru: tek koşudaki NEES testi tutarlılığı kanıtlamaya yetiyor mu? | Monte Carlo tutarlılık testi. |
 | 2026-12-18 | `simulation/monte_carlo.py`: 20 koşuluk ANEES testi.<br>Teker ölçek faktörleri filtrenin durumuna eklendi.<br>Ardışık ICP hatalarının korelasyonu ölçüldü (−0.38) ve MA(1) gürültü modeli eklendi. | Bulgu: tek koşuda NEES %94 bantta, 20 koşuda ANEES yalnızca %25 bantta (aşırı güven).<br>Ölçek kestirimiyle filtre ATE 3.15 → 0.14 m, ama ANEES 0.6 (aşırı temkin).<br>MA(1) modeliyle ANEES 1.98 (beklenen 3). | EKF / UKF / PF karşılaştırması; Gazebo'yu yeni kestiriciyle yeniden koşmak. |
 | 2026-12-20 | UKF ve parçacık filtresi eklendi (`filters.py`), 20 koşuda karşılaştırıldı (`plot_filters.py`).<br>Gazebo'nun tüm senaryoları yeni kestiriciyle yeniden koşuldu. | EKF en doğru ve en tutarlı; UKF nominalde aynı, LiDAR dönüşünde aşırı güvenli; PF hem daha az doğru hem aşırı güvenli.<br>Gazebo baseline: filtre 0.30 m, SLAM 0.04 m; online SLAM 0.17 m, slam_toolbox 0.57 m.<br>Sorun: `compare:=true` koşusu `gazebo_baseline` sonuçlarının üzerine yazıyor; sonuçlar ayrı klasöre alındı. | Teslim dosyaları. |
+| 2026-12-20 | `references/kaynakca.md` (43 kaynak), `assets/` (dünya görseli, mimari şeması), README formdaki maddelere göre tamamlandı.| 14 test geçiyor.<br>README'deki kişisel dosya yolu kaldırıldı.| |
+
+## Kaynaklar
+
+Tam liste ve konu tablosu: [references/kaynakca.md](references/kaynakca.md) (43 kaynak).
+Temel kaynaklar: Thrun, Burgard ve Fox (2005) *Probabilistic Robotics*; Bar-Shalom, Li ve
+Kirubarajan (2001); Cadena vd. (2016); Dellaert ve Kaess (2017); Censi (2007).
 
 ## Klasör düzeni
 
 ```
 src/gdsim/        simülatör: dünya, robot, sensörler ve arızalar
-src/gdslam/       kestirim: EKF, ICP, pose graph, loop closure, harita, metrikler
-simulation/       çalıştırıcı, görselleştirme, senaryolar (YAML)
-results/          senaryo çıktıları (grafikler, metrics.json)
+src/gdslam/       kestirim: EKF (ekf.py), UKF ve PF (filters.py), ICP, pose graph,
+                  loop closure, harita, metrikler
+simulation/       çalıştırıcı, Monte Carlo, görselleştirme, senaryolar (YAML), ROS 2 paketi
+results/          senaryo, Gazebo ve Monte Carlo çıktıları (grafikler, metrics.json)
 tests/            birim ve uçtan uca testler
 docs/             teorik rapor (teorik_rapor.md)
-cv/ assets/ references/
+assets/           mimari diyagramı, dünya görseli
+references/       kaynakça (kaynakca.md)
+cv/               grup üyelerinin CV'leri
 ```
