@@ -5,8 +5,6 @@
 > **Teorik rapor:** [docs/teorik_rapor.md](docs/teorik_rapor.md). Bayes filtresi, EKF/UKF/PF,
 > factor graph, VO/LiDAR odometrisi, loop closure, gözlemlenebilirlik, filtering ve
 > smoothing, tutarlılık metrikleri ve füzyonun neden başarısız olduğu.
->
-> **Sunum:** 10 dakikalık proje sunumu (bağlantı grup içinde paylaşılır).
 
 ### Grup üyeleri
 
